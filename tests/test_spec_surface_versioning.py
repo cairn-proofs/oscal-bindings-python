@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from support import spec_artifact
-from support.expected_failures import EXPECTED_FAILURES
+from support.expected_failures import detail_expected_failures, expected_failures
 from support.scripts import load_script
 
 from oscal_bindings import v1
@@ -178,4 +178,6 @@ def test_expected_failures_are_local_and_the_pinned_corpus_holds_none() -> None:
     assert "known-defects" not in cases
     assert "defect-twins" not in cases
     assert not [c["id"] for c in cases["cases"] if "known-defects" in c]
-    assert set(EXPECTED_FAILURES) <= {c["id"] for c in cases["cases"]}
+    ids = {c["id"] for c in cases["cases"]}
+    assert set(expected_failures(cases["cases"])) <= ids
+    assert set(detail_expected_failures(cases["cases"])) <= ids

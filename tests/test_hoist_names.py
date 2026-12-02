@@ -651,6 +651,12 @@ def _validators(
     )
 
 
+# The JSON Schema validator raises UnicodeEncodeError on a lone surrogate.
+_LONE_SURROGATE_FILES = frozenset(
+    {"invalid/lone-high-surrogate.json", "invalid/lone-low-surrogate.json"}
+)
+
+
 def _artifact_documents(paths: Any) -> tuple[dict[str, object], list[str]]:
     """Return the parsed corpus documents and the names of the skipped files."""
     documents: dict[str, object] = {}
@@ -658,6 +664,9 @@ def _artifact_documents(paths: Any) -> tuple[dict[str, object], list[str]]:
     for group in ("valid", "invalid"):
         for path in sorted((paths.corpus / "documents" / group).glob("*.json")):
             name = f"{group}/{path.name}"
+            if name in _LONE_SURROGATE_FILES:
+                skipped.append(name)
+                continue
             try:
                 documents[name] = json.loads(path.read_bytes())
             except (UnicodeDecodeError, ValueError):
@@ -674,15 +683,28 @@ def test_artifact_corpus_validates_the_same(
     formats: bool,
 ) -> None:
     documents, skipped = _artifact_documents(paths)
-    # The two files that a JSON Schema cannot read.
-    assert sorted(skipped) == ["invalid/invalid-utf8.json", "invalid/not-json.json"]
+    # The files that a JSON Schema validator cannot read.
+    assert sorted(skipped) == [
+        "invalid/invalid-utf8.json",
+        "invalid/lone-high-surrogate.json",
+        "invalid/lone-low-surrogate.json",
+        "invalid/not-json.json",
+    ]
     before, after = _validators(artifact_schema, hoisted, formats=formats)
     results = {name: before.is_valid(doc) for name, doc in documents.items()}
     differ = [
         name for name, doc in documents.items() if after.is_valid(doc) != results[name]
     ]
     assert differ == []
-    assert all(results[n] for n in documents if n.startswith("valid/"))
+    # The `email` format checker of the validator rejects the addresses of this
+    # valid document (`a@b`, an internationalized address). PRS-018 allows both,
+    # so only the comparison above covers it with formats on.
+    format_rejected = {"valid/email-forms.json"} if formats else set()
+    assert all(
+        results[n]
+        for n in documents
+        if n.startswith("valid/") and n not in format_rejected
+    )
     assert any(not results[n] for n in documents if n.startswith("invalid/"))
 
 
