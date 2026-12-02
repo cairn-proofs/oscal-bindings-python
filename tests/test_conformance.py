@@ -24,7 +24,6 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from support.canonical_json import canonicalize, normalize_datetime
 from support.expected_failures import (
-    DUPLICATE_KEY_CASES,
     detail_expected_failures,
     expected_failures,
 )
@@ -604,7 +603,6 @@ def test_every_expected_failure_names_a_corpus_case() -> None:
     """Each case id that a local expected-failure rule gives is in the pinned corpus."""
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
     listed = set(expected_failures(cases)) | set(detail_expected_failures(cases))
-    listed |= set(DUPLICATE_KEY_CASES)
     stale = sorted(listed - {case["id"] for case in cases})
     assert stale == [], f"expected failures not in the pinned corpus: {stale}"
 

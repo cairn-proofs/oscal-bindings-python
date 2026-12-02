@@ -86,6 +86,7 @@ from oscal_bindings.models import (
     Property,
 )
 from oscal_bindings.v1 import models
+from oscal_bindings.v1._locations import normalized_path
 
 # ``oscal_bindings.v1.extensions`` re-exports the function ``validate_element``
 # under the module's own name, so attribute access on the package yields the
@@ -238,11 +239,19 @@ def _has_error(
 ) -> bool:
     """True if some error has ``error_type`` for ``key`` under ``path``.
 
-    Union validation inserts member tags (e.g. ``"CatalogDocument"``) into
+    A parse entry holds a Normalized Path in ``location``. A Pydantic entry
+    inserts member tags (e.g. ``"CatalogDocument"``) into
     ``loc``, so the JSON path must be a subsequence of ``loc``, not a prefix,
     and ``loc`` must end with ``key``.
     """
     for err in errors:
+        if "location" in err:
+            # A parse entry: the location is the object that holds the key.
+            if err.get("type") == error_type and err["location"] == normalized_path(
+                path
+            ):
+                return True
+            continue
         loc = tuple(err.get("loc", ()))
         if (
             err.get("type") == error_type
@@ -329,9 +338,13 @@ def _check_no_root_key_outcome(
     (design D7 of discriminate-document-union).
     """
     assert isinstance(outcome, list), f"{label}: accepted {where}"
-    assert [(e["type"], tuple(e["loc"])) for e in outcome] == [
-        ("oscal_document_type", ())
-    ], f"{label}: rejected {where}, but not as oscal_document_type; {outcome[:5]}"
+    # A parse entry holds ``location``; a Pydantic entry holds ``loc``.
+    assert [
+        (e["type"], e.get("location", "$" if not e.get("loc") else e.get("loc")))
+        for e in outcome
+    ] == [("oscal_document_type", "$")], (
+        f"{label}: rejected {where}, but not as oscal_document_type; {outcome[:5]}"
+    )
     if named:
         assert repr(site.name) in outcome[0]["msg"], (label, where, outcome[0]["msg"])
 
@@ -490,9 +503,10 @@ def _alias_to_name(model_cls: type[BaseModel]) -> dict[str, str]:
     }
 
 
-def _element_has_extra_forbidden(result: Any, path: str) -> bool:
+def _element_has_extra_forbidden(result: Any, location: str) -> bool:
     return any(
-        e.path == path and e.message == EXTRA_FORBIDDEN_MSG for e in result.errors or []
+        e.location == location and e.message == EXTRA_FORBIDDEN_MSG
+        for e in result.errors or []
     )
 
 
@@ -516,7 +530,7 @@ def test_validate_element_rejects_name_keyed_leaf(
 
     result = validate_element(element, element_type)
     assert result.valid is False, f"{element_type}: accepted {name!r}. {ROOT_CAUSE_5}"
-    assert _element_has_extra_forbidden(result, name), (
+    assert _element_has_extra_forbidden(result, "$[0]"), (
         f"{element_type}: no extra_forbidden at {name!r} (renamed from "
         f"{alias!r}); errors={result.errors}. {ROOT_CAUSE_5}"
     )
@@ -545,7 +559,7 @@ def test_validate_element_rejects_name_keyed_nested_rlink(
     nested["media_type"] = nested.pop("media-type")
 
     result = validate_element(element, "back-matter-resource")
-    path = f"rlinks.{i}.media_type"
+    path = f"$[0]['rlinks'][{i}]"
     assert result.valid is False, f"resource: accepted {path}. {ROOT_CAUSE_5}"
     assert _element_has_extra_forbidden(result, path), (
         f"resource: no extra_forbidden at {path}; errors={result.errors}. "

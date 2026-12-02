@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 from support import spec_artifact
-from support.expected_failures import DUPLICATE_KEY_CASES
 from support.scripts import load_script
 
 from oscal_bindings import v1
@@ -97,8 +96,8 @@ def test_no_public_parse_operation_accepts_unknown_fields(name: str) -> None:
     with pytest.raises(v1.OscalParseError) as info:
         getattr(v1, name)(json.dumps(bad))
     assert not isinstance(info.value, v1.OscalDocumentTypeMismatchError)
-    assert [(e["type"], e["loc"][-1]) for e in info.value.errors] == [
-        ("extra_forbidden", "unknown-field")
+    assert [(e["type"], e["location"]) for e in info.value.errors] == [
+        ("extra_forbidden", "$['catalog']")
     ]
 
 
@@ -178,6 +177,4 @@ def test_expected_failures_are_local_and_the_pinned_corpus_holds_none() -> None:
     assert "known-defects" not in cases
     assert "defect-twins" not in cases
     assert not [c["id"] for c in cases["cases"] if "known-defects" in c]
-    ids = {c["id"] for c in cases["cases"]}
-    # The other rules read the corpus fields; only these ids are literals.
-    assert set(DUPLICATE_KEY_CASES) <= ids
+    # Each rule of `support/expected_failures.py` reads the fields of the cases.

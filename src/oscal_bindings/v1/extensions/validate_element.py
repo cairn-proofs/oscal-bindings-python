@@ -11,6 +11,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 import oscal_bindings.v1.models as _models
 from oscal_bindings.v1._branches import select_branch_errors
+from oscal_bindings.v1._locations import locate_faults
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -22,6 +23,9 @@ class OscalUnknownElementTypeError(Exception):
     Not a subclass of `OscalParseError`: it is a category of its own.
     """
 
+
+#: The location of the element: the array that holds only the element has it at ``[0]``.
+_ROOT = "$[0]"
 
 #: The ``limit`` identifier of the element depth limit (ERR-010).
 _ELEMENT_DEPTH_LIMIT = "element_depth"
@@ -47,7 +51,18 @@ class OscalLimitExceededError(Exception):
 
 @dataclass
 class ValidationError:
-    path: str
+    """One failure of an element.
+
+    Attributes:
+        location: The Normalized Path (RFC 9535) of the failing node in the
+            array that holds only the element, such as ``$[0]['how-many']``.
+            It starts with ``$[0]``. An item of a list element has its own
+            index, such as ``$[0][1]``. For a missing member or an unknown
+            member it is the path of the object that holds the member.
+        message: The message of the failure.
+    """
+
+    location: str
     message: str
 
 
@@ -139,6 +154,7 @@ def validate_element(element: Any, element_type: str) -> ElementValidationResult
 
     Returns:
         ElementValidationResult with valid=True or valid=False with errors.
+        Each error has a ``location``, the Normalized Path of the failing node.
 
     Raises:
         OscalUnknownElementTypeError: If element_type is not recognized.
@@ -165,17 +181,16 @@ def validate_element(element: Any, element_type: str) -> ElementValidationResult
         depth_exceeded = any(err["type"] == "recursion_loop" for err in entries)
         if not depth_exceeded:
             errors = [
-                ValidationError(
-                    path=".".join(str(loc) for loc in err["loc"]) or "/",
-                    message=err["msg"],
+                ValidationError(location=location, message=err["msg"])
+                for location, err in locate_faults(
+                    select_branch_errors(entries, lambda: element), root=_ROOT
                 )
-                for err in select_branch_errors(entries, lambda: element)
             ]
             return ElementValidationResult(valid=False, errors=errors)
     except Exception as e:
         return ElementValidationResult(
             valid=False,
-            errors=[ValidationError(path="/", message=str(e))],
+            errors=[ValidationError(location=_ROOT, message=str(e))],
         )
 
     raise OscalLimitExceededError(

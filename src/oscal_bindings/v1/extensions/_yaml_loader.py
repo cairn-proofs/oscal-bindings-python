@@ -37,6 +37,7 @@ from yaml.events import (
     StreamStartEvent,
 )
 
+from oscal_bindings.v1._locations import normalized_path
 from oscal_bindings.v1.extensions.yaml_io import (
     ALIAS_CHAR_LIMIT,
     ALIAS_NODE_LIMIT,
@@ -101,15 +102,15 @@ def _brief(text: str) -> str:
 def _entry(
     kind: str,
     message: str,
-    loc: tuple[str | int, ...],
+    path: tuple[str | int, ...],
     at: tuple[int | None, int | None],
     text: str | None,
 ) -> dict[str, Any]:
-    """Return one error entry in the Pydantic entry shape, with a position."""
+    """Return one error entry with the Normalized Path of ``path`` and a position."""
     line, column = at
     return {
         "type": f"yaml_{kind}",
-        "loc": loc,
+        "location": normalized_path(path),
         "msg": message,
         "input": text,
         "line": line,
@@ -121,19 +122,20 @@ def _fail(  # noqa: PLR0913 -- one keyword for each field of the entry
     kind: str,
     message: str,
     *,
-    loc: tuple[str | int, ...] = (),
+    path: tuple[str | int, ...] = (),
     at: tuple[int | None, int | None] = (None, None),
     text: str | None = None,
     limit: str | None = None,
 ) -> NoReturn:
-    """Raise a parse error with one entry in the Pydantic entry shape.
+    """Raise a parse error with one entry.
 
-    ``loc`` is the JSON path, as in a Pydantic entry. ``at`` is the 1-based line
+    ``path`` is the plain JSON path of the failing node. The entry holds it as a
+    Normalized Path in ``location``. ``at`` is the 1-based line
     and column in the YAML source. ``limit`` is the identifier of the documented
     limit, for a limit failure only.
     """
     raise OscalParseError(
-        message, errors=[_entry(kind, message, loc, at, text)], limit=limit
+        message, errors=[_entry(kind, message, path, at, text)], limit=limit
     )
 
 
@@ -572,7 +574,7 @@ class _Walk:
             _fail(
                 "alias_budget",
                 f"YAML aliases add more than the limit of {ALIAS_NODE_LIMIT:,} nodes",
-                loc=self.path(slot),
+                path=self.path(slot),
                 at=(line, column),
                 limit="yaml_alias_nodes",
             )
@@ -581,7 +583,7 @@ class _Walk:
                 "alias_budget",
                 "YAML aliases add more than the limit of "
                 f"{ALIAS_CHAR_LIMIT:,} characters",
-                loc=self.path(slot),
+                path=self.path(slot),
                 at=(line, column),
                 limit="yaml_alias_characters",
             )
@@ -636,7 +638,7 @@ class _Walk:
             _fail(
                 "key_not_scalar",
                 "YAML mapping key is not a scalar",
-                loc=self.path(None),
+                path=self.path(None),
                 at=(node.line, node.column),
             )
         key = node.text
@@ -646,7 +648,7 @@ class _Walk:
             _fail(
                 "duplicate_key",
                 f"YAML mapping has a duplicate key: {_brief(key)}",
-                loc=self.path(key),
+                path=self.path(key),
                 at=(node.line, node.column),
                 text=key,
             )
@@ -668,7 +670,7 @@ class _Walk:
             _fail(
                 "depth_limit",
                 f"YAML nesting exceeds the depth limit of {DEPTH_LIMIT}",
-                loc=self.path(slot),
+                path=self.path(slot),
                 at=(item.line, item.column),
                 limit="yaml_depth",
             )
@@ -704,7 +706,7 @@ class _Walk:
                 if integer and len(integer[1]) > JSON_DIGIT_LIMIT:
                     entry = {
                         "type": "json_digit_limit",
-                        "loc": self.path(slot),
+                        "location": normalized_path(self.path(slot)),
                         "msg": JSON_DIGIT_LIMIT_MSG,
                         "input": None,
                         "line": node.line,
@@ -794,10 +796,8 @@ def _failure(
 
     The stand-in at each failed scalar satisfies the schema, so the JSON step
     reports no entry for it and the two lists never overlap. The YAML entries
-    come first, in document order. A YAML entry's ``loc`` is the plain JSON
-    path (``("catalog", "metadata", ...)``), and a schema entry's ``loc``
-    starts with the class name of the document type, as in a JSON parse. The
-    merge keeps each convention as it is.
+    come first, in document order. Both kinds of entry hold a Normalized Path
+    in ``location``.
     """
     errors = [*yaml_entries, *schema_entries]
     if len(errors) == 1:

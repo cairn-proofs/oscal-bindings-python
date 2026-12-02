@@ -12,6 +12,7 @@ Absolute times depend on the machine, so compare ratios. Each section names its 
 - [Serialization](#serialization)
 - [Datatype checks](#datatype-checks)
 - [Error path: selected union branch](#error-path-selected-union-branch)
+- [Duplicate-key check](#duplicate-key-check)
 - [Design changes with a measured effect](#design-changes-with-a-measured-effect)
 - [How to measure](#how-to-measure)
 
@@ -38,10 +39,12 @@ Peak traced memory of one parse, measured with `tracemalloc` on Python 3.14 (`sc
 
 | Input | Input size | Peak | Factor |
 |---|---|---|---|
-| Catalog, `parse_oscal` | 10.4 MB | 35 MB | about 3.4x |
-| Catalog, `parse_oscal_yaml` | 7.3 MB | 83 MB | about 11x |
-| Flow mapping of 150,000 unknown short keys, `parse_oscal` | 2.0 MB | 144 MB | about 72x |
-| Flow mapping of 150,000 unknown short keys, `parse_oscal_yaml` | 1.7 MB | 148 MB | about 87x |
+| Catalog, `parse_oscal` | 10.4 MB | 67 MB | about 6.4x |
+| Catalog, `parse_oscal_yaml` | 7.3 MB | 84 MB | about 11x |
+| Flow mapping of 150,000 unknown short keys, `parse_oscal` | 2.0 MB | 191 MB | about 96x |
+| Flow mapping of 150,000 unknown short keys, `parse_oscal_yaml` | 1.7 MB | 193 MB | about 114x |
+
+The JSON rows include the duplicate-key check (#101). Before it, the catalog peaked at 35 MB and the mapping at 144 MB. See [Duplicate-key check](#duplicate-key-check).
 
 The limits on alias expansion and nesting depth do not bound the size of the input. Memory grows linearly with the input size, at a higher factor for YAML than for JSON. A node-dense input costs more on both paths:
 
@@ -133,11 +136,28 @@ Python 3.13. A failing parse of a union object keeps only the entries of the sel
 
 The failing parse takes about 10% to 25% longer, and the peak does not change.
 
+## Duplicate-key check
+
+Python 3.14. Since #101, `parse_oscal` and `validate_oscal` run `json.loads` a second time on a document that Pydantic accepted. The scan uses `object_pairs_hook` and builds no dict and no number, and it raises when one object has a key twice. A parse that fails the schema does not run it. The YAML parsers call `parse_oscal` on the JSON text that they build, so they run the check too. Median of 9 runs for JSON and 5 runs for YAML, on the catalog:
+
+| | Before | After |
+|---|---|---|
+| `parse_oscal(bytes)`, GC enabled | 56.3 ms | 81.8 ms |
+| `parse_oscal(bytes)`, GC disabled | 42.4 ms | 67.8 ms |
+| `parse_oscal_yaml`, GC enabled | 595 ms | 616 ms |
+| `parse_oscal_yaml`, GC disabled | 513 ms | 532 ms |
+| Peak memory of `parse_oscal` (catalog) | 35.3 MB | 66.7 MB |
+| Peak memory of `parse_oscal_yaml` (catalog) | 84.3 MB | 84.3 MB |
+| Peak memory of `parse_oscal` (150,000-key mapping) | 144.4 MB | 191.0 MB |
+
+The scan adds about 25 ms to a JSON parse of the catalog, and about 31 MB to its peak, because the scanner decodes the strings of the document and builds the pair list of each object. The peak of the YAML parse is set by the YAML walk, so the scan does not change it.
+
 ## Design changes with a measured effect
 
 | Change | Effect | Measured on |
 |---|---|---|
 | Union fields validate `left_to_right` (#43) | About 18% faster parse of the catalog, because validation stops at the first variant that validates, which is the variant that smart mode picks. | The catalog |
+| Duplicate-key check after a successful parse (#101) | Cost, not a gain: +25 ms on the JSON parse of the catalog (56 ms to 82 ms with GC on), +31 MB peak. | See [Duplicate-key check](#duplicate-key-check) |
 | An error entry keeps no copy of an object or array input (#42) | Peak of the 150,000-key invalid mapping: 297 MB to 144 MB. Held after the raise, for a catalog without `metadata`: 25.7 MB to 1.6 KB. | See [Memory](#memory) |
 
 ## How to measure

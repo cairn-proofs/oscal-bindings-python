@@ -245,16 +245,11 @@ def _profile_with_as_is(value: str) -> str:
     )
 
 
-START_LOC = (
-    "component-definition",
-    "components",
-    0,
-    "protocols",
-    0,
-    "port-ranges",
-    0,
-    "start",
+START_LOCATION = (
+    "$['component-definition']['components'][0]['protocols'][0]"
+    "['port-ranges'][0]['start']"
 )
+END_LOCATION = START_LOCATION.replace("['start']", "['end']")
 
 
 def _parse_errors(text: str) -> list[dict[str, Any]]:
@@ -271,7 +266,7 @@ class TestEveryBadScalarIsReported:
         text = _component_with_start("0x10").replace("end: 443", "end: 0x20")
         errors = _parse_errors(text)
         assert [e["type"] for e in errors] == ["yaml_number_grammar"] * 2
-        assert [e["loc"][-1] for e in errors] == ["start", "end"]
+        assert [e["location"] for e in errors] == [START_LOCATION, END_LOCATION]
         assert [e["input"] for e in errors] == ["0x10", "0x20"]
         assert all(e["line"] and e["column"] for e in errors)
         assert errors[0]["line"] == errors[1]["line"]
@@ -283,16 +278,10 @@ class TestEveryBadScalarIsReported:
         errors = _parse_errors(text)
         assert [e["type"] for e in errors] == ["yaml_number_grammar", "missing"]
         yaml_entry, schema_entry = errors
-        # A YAML entry has the plain JSON path, and a schema entry starts with
-        # the class name of the document type (the JSON parse convention).
-        assert yaml_entry["loc"] == START_LOC
-        assert schema_entry["loc"][0] == "ComponentDefinitionDocument"
-        assert schema_entry["loc"][1:] == (
-            "component-definition",
-            "components",
-            0,
-            "description",
-        )
+        # Both entries hold a Normalized Path. A missing member has the path of
+        # the object that holds it.
+        assert yaml_entry["location"] == START_LOCATION
+        assert schema_entry["location"] == "$['component-definition']['components'][0]"
         assert yaml_entry["line"]
         assert "line" not in schema_entry
         with pytest.raises(OscalParseError, match="2 validation error"):
@@ -306,7 +295,7 @@ class TestEveryBadScalarIsReported:
     def test_a_bad_boolean_is_one_entry(self, bad: str) -> None:
         (entry,) = _parse_errors(_profile_with_as_is(bad))
         assert entry["type"] == "yaml_boolean_grammar"
-        assert entry["loc"] == ("profile", "merge", "as-is")
+        assert entry["location"] == "$['profile']['merge']['as-is']"
 
     def test_a_bad_boolean_merges_with_a_schema_entry(self) -> None:
         # The pinned schema has one boolean location (`merge.as-is`) and one
@@ -321,7 +310,7 @@ class TestEveryBadScalarIsReported:
         text = _component_with_start("&n 0x10").replace("end: 443", "end: *n")
         errors = _parse_errors(text)
         assert [e["type"] for e in errors] == ["yaml_number_grammar"] * 2
-        assert [e["loc"][-1] for e in errors] == ["start", "end"]
+        assert [e["location"] for e in errors] == [START_LOCATION, END_LOCATION]
         assert [e["input"] for e in errors] == ["0x10", "0x10"]
 
     def test_a_limit_later_in_the_walk_leaves_one_entry(self) -> None:
@@ -335,7 +324,7 @@ class TestEveryBadScalarIsReported:
         assert info.value.limit == "json_digits"
         (entry,) = info.value.errors
         assert entry["type"] == "json_digit_limit"
-        assert entry["loc"][-1] == "end"
+        assert entry["location"] == END_LOCATION
 
     def test_the_depth_limit_later_in_the_walk_leaves_one_entry(self) -> None:
         deep = "[" * (DEPTH_LIMIT + 1) + "]" * (DEPTH_LIMIT + 1)
@@ -425,14 +414,14 @@ class TestScalarTyping:
         # YML-004.07, YML-004.10, YML-010.01.
         entry = _yaml_error(_component_with_start(bad))
         assert entry["type"] == "yaml_number_grammar"
-        assert entry["loc"] == START_LOC
+        assert entry["location"] == START_LOCATION
         assert entry["input"] == bad
 
     def test_boolean_location_rejects_non_boolean_text(self) -> None:
         # YML-004.08.
         entry = _yaml_error(_profile_with_as_is("yes"))
         assert entry["type"] == "yaml_boolean_grammar"
-        assert entry["loc"] == ("profile", "merge", "as-is")
+        assert entry["location"] == "$['profile']['merge']['as-is']"
 
     def test_true_at_boolean_location_is_boolean(self) -> None:
         merge = _json_value(parse_oscal_yaml(_profile_with_as_is("true")))["profile"][
@@ -460,7 +449,7 @@ class TestErrorEntryShape:
         pydantic_entry = info.value.errors[0]
         for entry in (grammar, pydantic_entry):
             assert isinstance(entry["type"], str)
-            assert isinstance(entry["loc"], tuple)
+            assert isinstance(entry["location"], str)
             assert isinstance(entry["msg"], str)
             assert "input" in entry
         line = _component_with_start("0x1BB").splitlines()[15]
@@ -475,7 +464,7 @@ class TestStructureRules:
         # YML-003.
         entry = _yaml_error(HEAD + "    title: B\n")
         assert entry["type"] == "yaml_duplicate_key"
-        assert entry["loc"] == ("catalog", "metadata", "title")
+        assert entry["location"] == "$['catalog']['metadata']['title']"
 
     def test_same_text_keys_are_parse_error(self) -> None:
         # YML-003.03: a plain key and its quoted form share the same text.
@@ -496,7 +485,9 @@ class TestStructureRules:
         # YML-009.04: << is an ordinary key, so Pydantic rejects it as unknown.
         with pytest.raises(OscalParseError) as info:
             parse_oscal_yaml(HEAD + "    <<: {title: X}\n")
-        assert any(e["loc"][-1] == "<<" for e in info.value.errors), info.value.errors
+        assert [(e["type"], e["location"]) for e in info.value.errors] == [
+            ("extra_forbidden", "$['catalog']['metadata']")
+        ]
 
     def test_omap_tag_reads_as_array(self) -> None:
         # YML-009.03.
@@ -913,7 +904,7 @@ class TestAliasBudget:
         # The entry names the anchored scalar that the 101st alias repeats.
         entry = info.value.errors[0]
         assert (entry["line"], entry["column"]) == (8, 14)
-        assert entry["loc"] == ("catalog", "metadata", "props", 100, "remarks")
+        assert entry["location"] == "$['catalog']['metadata']['props'][100]['remarks']"
 
     def test_large_scalar_alias_bomb_is_rejected(self) -> None:
         with pytest.raises(OscalParseError, match=CHAR_LIMIT_MSG):
@@ -942,7 +933,7 @@ class TestAliasBudget:
         assert entry["type"] == "yaml_alias_budget"
         # The 101st copy passes the limit inside the anchored sequence on line 8.
         assert entry["line"] == 8
-        assert entry["loc"][:4] == ("catalog", "metadata", "props", 100)
+        assert entry["location"].startswith("$['catalog']['metadata']['props'][100]")
 
     def test_collection_aliases_within_the_node_limit_are_not_rejected(self) -> None:
         # 99 copies of a 1,000-node sequence charge 99,000 nodes.
@@ -1038,7 +1029,7 @@ class TestDepthLimit:
         # The path names the alias use. The mark names the anchored node that
         # passes the limit there, on line 8.
         entry = info.value.errors[0]
-        assert entry["loc"][:3] == ("catalog", "metadata", "x")
+        assert entry["location"].startswith("$['catalog']['metadata']['x']")
         assert entry["line"] == 8
         # The expanded depth is checked in `emit`, not at the compose stage.
         assert info.value.limit == "yaml_depth"
@@ -1069,7 +1060,7 @@ class TestJsonDigitLimit:
             assert entry["msg"] == str(info.value) == JSON_DIGIT_LIMIT_MSG
             assert entry["input"] is None
             assert (entry["line"], entry["column"]) == self._position(text, digits)
-            assert entry["loc"][-3:] == ("port-ranges", 0, "start")
+            assert entry["location"] == START_LOCATION
 
     def test_sign_does_not_count(self) -> None:
         digits = "-" + "9" * JSON_DIGIT_LIMIT

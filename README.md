@@ -65,10 +65,10 @@ For YAML support, install `oscal-bindings[yaml]`. Requires Python 3.11+ and Pyda
 ...     parse_catalog(text.replace('"oscal-version"', '"oscal_version"'))
 ... except OscalParseError as e:
 ...     for entry in e.errors:
-...         print(entry["type"], entry["loc"])
+...         print(entry["type"], entry["location"])
 ...
-missing ('CatalogDocument', 'catalog', 'metadata', 'oscal-version')
-extra_forbidden ('CatalogDocument', 'catalog', 'metadata', 'oscal_version')
+missing $['catalog']['metadata']
+extra_forbidden $['catalog']['metadata']
 ```
 
 ## Highlights

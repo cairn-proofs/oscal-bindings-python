@@ -40,6 +40,7 @@ from oscal_bindings.v1.parser import (
     JSON_DIGIT_LIMIT,
     JSON_DIGIT_LIMIT_MSG,
     _narrow_document,
+    _reject_duplicate_keys,
 )
 
 # Minimal valid OSCAL catalog document
@@ -630,7 +631,7 @@ class TestJsonDepthLimit:
         assert not _kinds(info.value) & JSON_LIMIT_KINDS
         entry = _limit_error(parse_oscal, nested(JSON_DEPTH_LIMIT - 1))
         assert entry["type"] == "json_depth_limit"
-        assert (entry["loc"], entry["line"]) == ((), 1)
+        assert (entry["location"], entry["line"]) == ("$", 1)
         assert isinstance(entry["column"], int)
 
 
@@ -746,7 +747,7 @@ class TestJsonLimitErrorShape:
             parse_oscal(text)
         error = info.value
         (entry,) = error.errors
-        assert set(entry) == {"type", "loc", "msg", "input", "line", "column"}
+        assert set(entry) == {"type", "location", "msg", "input", "line", "column"}
         assert entry["input"] is None
         assert not any(isinstance(v, str) and len(v) > 200 for v in entry.values())
         # No exception in the chain keeps the ValidationError and its input.
@@ -813,20 +814,22 @@ class TestDocumentTypeSelection:
 
     def test_a_fault_reports_only_errors_of_the_selected_type(self) -> None:
         errors = _parse_errors(_catalog_with_control_id(5))
-        assert [(e["type"], e["loc"]) for e in errors] == [
-            ("string_type", ("CatalogDocument", "catalog", "controls", 0, "id"))
+        assert [(e["type"], e["location"]) for e in errors] == [
+            ("string_type", "$['catalog']['controls'][0]['id']")
         ]
 
     def test_two_root_keys_select_the_first_one(self) -> None:
         data = json.loads(MINIMAL_CATALOG)
         data["profile"] = json.loads(MINIMAL_PROFILE)["profile"]
         errors = _parse_errors(json.dumps(data))
-        assert [(e["type"], e["loc"]) for e in errors] == [
-            ("extra_forbidden", ("CatalogDocument", "profile"))
+        assert [(e["type"], e["location"]) for e in errors] == [
+            ("extra_forbidden", "$")
         ]
         profile_first = {"profile": data["profile"], "catalog": data["catalog"]}
         errors = _parse_errors(json.dumps(profile_first))
-        assert {e["loc"][0] for e in errors} == {"ProfileDocument"}
+        assert [(e["type"], e["location"]) for e in errors] == [
+            ("extra_forbidden", "$")
+        ]
 
     @pytest.mark.parametrize(
         ("text", "msg"),
@@ -844,7 +847,7 @@ class TestDocumentTypeSelection:
     def test_no_root_key_reports_one_error(self, text: str, msg: str) -> None:
         (entry,) = _parse_errors(text)
         assert entry["type"] == "oscal_document_type"
-        assert entry["loc"] == ()
+        assert entry["location"] == "$"
         assert entry["msg"] == msg
 
     def test_name_keyed_root_key_is_named(self) -> None:
@@ -853,7 +856,7 @@ class TestDocumentTypeSelection:
         data["assessment_plan"] = data.pop("assessment-plan")
         (entry,) = _parse_errors(json.dumps(data))
         assert entry["type"] == "oscal_document_type"
-        assert entry["loc"] == ()
+        assert entry["location"] == "$"
         assert entry["msg"] == f"{NO_ROOT_KEY} (found: 'assessment_plan')"
 
     def test_validity_check_returns_false_for_no_root_key(self) -> None:
@@ -888,7 +891,7 @@ class TestParseErrorEntries:
     def test_a_missing_field_has_the_sentinel_input(self) -> None:
         (entry,) = _schema_error(_catalog_without_metadata()).errors
         assert entry["type"] == "missing"
-        assert entry["loc"] == ("CatalogDocument", "catalog", "metadata")
+        assert entry["location"] == "$['catalog']"
         assert entry["input"] is OMITTED
 
     def test_a_scalar_input_is_kept(self) -> None:
@@ -958,16 +961,11 @@ def _catalog_with_params(params: list[dict[str, Any]]) -> str:
     return json.dumps(data)
 
 
-_PARAM_BRANCHES = ("ParameterWithSelect", "ParameterWithValues")
+_PARAMETER = "$['catalog']['params']"
 
 
-def _param_branches(text: str) -> set[str]:
-    return {
-        part
-        for e in _schema_error(text).errors
-        for part in e["loc"]
-        if part in _PARAM_BRANCHES
-    }
+def _locations(text: str) -> set[str]:
+    return {e["location"] for e in _schema_error(text).errors}
 
 
 class TestSelectedBranchErrors:
@@ -976,11 +974,11 @@ class TestSelectedBranchErrors:
     def test_a_select_object_reports_only_the_select_branch(self) -> None:
         text = _catalog_with_params([{"id": "p", "select": {"how-many": "seven"}}])
         (entry,) = _schema_error(text).errors
-        assert entry["loc"][-3:] == ("ParameterWithSelect", "select", "how-many")
+        assert entry["location"] == f"{_PARAMETER}[0]['select']['how-many']"
 
     def test_a_values_object_reports_only_the_values_branch(self) -> None:
         text = _catalog_with_params([{"id": "p", "values": [1]}])
-        assert _param_branches(text) == {"ParameterWithValues"}
+        assert _locations(text) == {f"{_PARAMETER}[0]['values'][0]"}
 
     def test_the_count_in_the_message_follows_the_kept_entries(self) -> None:
         text = _catalog_with_params([{"id": "p", "select": {"how-many": "seven"}}])
@@ -994,12 +992,16 @@ class TestSelectedBranchErrors:
         text = _catalog_with_params(
             [{"id": "p", "select": {"how-many": "seven"}, "values": ["x"]}]
         )
-        assert _param_branches(text) == set(_PARAM_BRANCHES)
+        assert _locations(text) == {
+            f"{_PARAMETER}[0]",
+            f"{_PARAMETER}[0]['select']['how-many']",
+        }
 
     def test_an_object_with_neither_property_keeps_every_branch(self) -> None:
-        assert _param_branches(_catalog_with_params([{"id": 5}])) == set(
-            _PARAM_BRANCHES
-        )
+        # Both branches reject the same node, so the entries are one fault.
+        assert _locations(_catalog_with_params([{"id": 5}])) == {
+            f"{_PARAMETER}[0]['id']"
+        }
 
     def test_each_parameter_selects_its_own_branch(self) -> None:
         text = _catalog_with_params(
@@ -1008,8 +1010,10 @@ class TestSelectedBranchErrors:
                 {"id": "b", "values": [1]},
             ]
         )
-        by_index = {e["loc"][3]: e["loc"][4] for e in _schema_error(text).errors}
-        assert by_index == {0: "ParameterWithSelect", 1: "ParameterWithValues"}
+        assert _locations(text) == {
+            f"{_PARAMETER}[0]['select']['how-many']",
+            f"{_PARAMETER}[1]['values'][0]",
+        }
 
     def test_a_failing_parse_never_has_zero_entries(self) -> None:
         for text in (
@@ -1031,14 +1035,15 @@ class TestSelectedBranchErrors:
             }
         ]
         (entry,) = _schema_error(json.dumps(data)).errors
-        names = [p for p in entry["loc"] if isinstance(p, str) and "Group" in p]
-        assert names == ["CatalogGroupWithGroups", "CatalogGroupWithControls"]
+        assert entry["location"] == (
+            "$['catalog']['groups'][0]['groups'][0]['controls'][0]['title']"
+        )
 
     def test_the_three_branch_merge_selects_one_branch(self) -> None:
         data = json.loads(MINIMAL_PROFILE)
         data["profile"]["merge"] = {"flat": 5}
         (entry,) = _schema_error(json.dumps(data)).errors
-        assert entry["loc"][-2:] == ("MergeWithFlat", "flat")
+        assert entry["location"] == "$['profile']['merge']['flat']"
 
     def test_a_profile_group_selects_its_branch_inside_a_merge(self) -> None:
         data = json.loads(MINIMAL_PROFILE)
@@ -1053,9 +1058,10 @@ class TestSelectedBranchErrors:
             }
         }
         (entry,) = _schema_error(json.dumps(data)).errors
-        assert "ProfileGroupWithInsertControls" in entry["loc"]
-        assert "ProfileGroupWithGroups" not in entry["loc"]
-        assert "MergeWithCustom" in entry["loc"]
+        assert entry["location"] == (
+            "$['profile']['merge']['custom']['groups'][0]['insert-controls'][0]"
+            "['order']"
+        )
 
     def test_the_yaml_path_selects_the_branch_too(self) -> None:
         text = (
@@ -1070,7 +1076,7 @@ class TestSelectedBranchErrors:
         with pytest.raises(OscalParseError) as info:
             parse_oscal_yaml(text)
         (entry,) = info.value.errors
-        assert "ParameterWithSelect" in entry["loc"]
+        assert entry["location"] == f"{_PARAMETER}[0]['select']['how-many']"
 
     def test_the_json_module_depth_is_not_reachable_through_parse_oscal(self) -> None:
         # pydantic-core stops at depth 200, far below the recursion limit of
@@ -1149,21 +1155,131 @@ class TestValidateElementSelectedBranch:
         )
         assert result.valid is False
         assert result.errors is not None
-        assert [e.path for e in result.errors] == [
-            "ParameterWithSelect.select.how-many"
-        ]
+        assert [e.location for e in result.errors] == ["$[0]['select']['how-many']"]
 
     def test_a_values_parameter_reports_only_the_values_branch(self) -> None:
         result = validate_element({"id": "p", "values": [1]}, "parameter")
         assert result.errors
-        assert all(e.path.startswith("ParameterWithValues") for e in result.errors)
+        assert {e.location for e in result.errors} == {"$[0]['values'][0]"}
 
     def test_an_object_with_neither_property_keeps_every_branch(self) -> None:
         result = validate_element({"id": 5}, "parameter")
         assert result.errors
-        starts = {e.path.split(".")[0] for e in result.errors}
-        assert starts == {"ParameterWithSelect", "ParameterWithValues"}
+        assert {e.location for e in result.errors} == {"$[0]['id']"}
 
     def test_an_object_type_without_a_union_is_unchanged(self) -> None:
         result = validate_element({"href": 5}, "back-matter-resource-rlink")
         assert result.errors
+
+
+# --- Duplicate keys (issue #101) ---
+
+_TITLE_TWICE = MINIMAL_CATALOG.replace(
+    '"title": "Test Catalog"', '"title": "Test Catalog", "title": "Other"'
+)
+DUPLICATE_KEY_MSG = "Invalid JSON: an object has two members with the same key"
+
+
+def _duplicate_error(parse: Callable[[str], object], text: str) -> OscalParseError:
+    """Parse ``text``, require a parse error, and return it."""
+    with pytest.raises(OscalParseError) as info:
+        parse(text)
+    return info.value
+
+
+class TestDuplicateKeys:
+    def test_precondition_the_document_is_otherwise_conformant(self) -> None:
+        assert _TITLE_TWICE != MINIMAL_CATALOG
+        assert json.loads(_TITLE_TWICE) == json.loads(MINIMAL_CATALOG) | {
+            "catalog": json.loads(MINIMAL_CATALOG)["catalog"]
+            | {
+                "metadata": json.loads(MINIMAL_CATALOG)["catalog"]["metadata"]
+                | {"title": "Other"}
+            }
+        }
+
+    @pytest.mark.spec("PRS-020.01", "PRS-020.03", "ERR-004.06")
+    def test_a_duplicate_key_is_a_parse_error_with_no_entries(self) -> None:
+        error = _duplicate_error(parse_oscal, _TITLE_TWICE)
+        assert str(error) == DUPLICATE_KEY_MSG
+        assert error.errors == []
+        assert error.limit is None
+        assert error.__cause__ is None
+        assert error.__context__ is None
+
+    @pytest.mark.spec("PRS-020.02", "ERR-004.06")
+    def test_keys_that_differ_only_by_an_escape_are_duplicates(self) -> None:
+        text = MINIMAL_CATALOG.replace(
+            '"title": "Test Catalog"', '"title": "A", "\\u0074itle": "B"'
+        )
+        assert str(_duplicate_error(parse_oscal, text)) == DUPLICATE_KEY_MSG
+
+    def test_keys_that_differ_by_a_surrogate_pair_escape_are_duplicates(self) -> None:
+        # No OSCAL object accepts an astral key, so the scan runs on its own.
+        with pytest.raises(OscalParseError) as info:
+            _reject_duplicate_keys('{"\U0001f600": 1, "\\ud83d\\ude00": 2}')
+        assert str(info.value) == DUPLICATE_KEY_MSG
+
+    def test_a_duplicate_key_in_a_nested_object(self) -> None:
+        text = MINIMAL_CATALOG.replace(
+            '"version": "1.0"', '"version": "1.0", "remarks": "a", "remarks": "b"'
+        )
+        assert str(_duplicate_error(parse_oscal, text)) == DUPLICATE_KEY_MSG
+
+    def test_a_schema_fault_gives_the_schema_entries_only(self) -> None:
+        text = MINIMAL_CATALOG.replace('"version": "1.0"', '"version": 1, "version": 2')
+        error = _duplicate_error(parse_oscal, text)
+        assert str(error) != DUPLICATE_KEY_MSG
+        assert error.errors
+
+    def test_a_document_over_the_depth_limit_gets_the_limit_error(self) -> None:
+        text = _unknown_key(
+            '{"a": 1, "a": 2, "b": '
+            + "[" * JSON_DEPTH_LIMIT
+            + "1"
+            + "]" * JSON_DEPTH_LIMIT
+            + "}"
+        )
+        assert _limit_error(parse_oscal, text)["type"] == "json_depth_limit"
+
+    @pytest.mark.parametrize("failure", [RecursionError, ValueError])
+    def test_the_scan_fails_closed(
+        self, monkeypatch: pytest.MonkeyPatch, failure: type[Exception]
+    ) -> None:
+        # Since Python 3.12 the C scanner counts its own recursion, so
+        # `sys.setrecursionlimit` cannot reach this branch on each version.
+        def broken(*_args: object, **_kwargs: object) -> None:
+            raise failure
+
+        monkeypatch.setattr(json, "loads", broken)
+        error = _duplicate_error(parse_oscal, MINIMAL_CATALOG)
+        assert str(error) == "Invalid JSON: the check for duplicate keys did not finish"
+        assert error.errors == []
+        assert error.__cause__ is None
+        assert error.__context__ is None
+        assert validate_oscal(MINIMAL_CATALOG) is False
+
+    def test_a_lowered_integer_digit_setting_does_not_reject_a_valid_document(
+        self,
+    ) -> None:
+        import sys
+
+        text = _component("9" * 1000)
+        old = sys.get_int_max_str_digits()
+        sys.set_int_max_str_digits(640)
+        try:
+            assert parse_oscal(text) is not None
+            assert validate_oscal(text) is True
+        finally:
+            sys.set_int_max_str_digits(old)
+
+    def test_each_operation_rejects_a_duplicate_key(self, tmp_path: Path) -> None:
+        parsers = {
+            **_json_parsers(tmp_path),
+            "parse_catalog": parse_catalog,
+            "parse_catalog(bytes)": lambda text: parse_catalog(text.encode()),
+        }
+        for name, parse in parsers.items():
+            assert str(_duplicate_error(parse, _TITLE_TWICE)) == DUPLICATE_KEY_MSG, name
+        assert validate_oscal(_TITLE_TWICE) is False
+        assert validate_oscal(_TITLE_TWICE.encode()) is False

@@ -11,11 +11,6 @@ mappings with no hand edit. A fix removes its rule, not a case entry.
 
 1. A case with ``expected-constraints`` needs the evaluation of the metaschema
    constraints (#102). It fails ``test_case`` and ``test_case_detail``.
-2. A case with ``expected-locations`` needs the Normalized Path of each failure
-   (#101). It fails ``test_case_detail``. ``test_case`` checks the category and
-   the counts of such a case, and passes.
-3. The two duplicate-key cases need the rejection of a duplicate key of a JSON
-   object (#101). They fail ``test_case``.
 """
 
 from __future__ import annotations
@@ -25,29 +20,13 @@ from typing import Any
 ISSUES = "https://github.com/cairn-proofs/oscal-bindings-python/issues"
 
 CONSTRAINTS_ISSUE = f"{ISSUES}/102"
-LOCATIONS_ISSUE = f"{ISSUES}/101"
-
-#: The cases that need the rejection of a duplicate key (#101), by id.
-DUPLICATE_KEY_CASES = ("parse/duplicate-key", "parse/duplicate-key-escaped")
 
 
 def expected_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
     """Map the id of each case that ``test_case`` fails to the issue that tracks it."""
-    failures = {
-        case["id"]: LOCATIONS_ISSUE
-        for case in cases
-        if case["id"] in DUPLICATE_KEY_CASES
-    }
-    failures.update(
-        {c["id"]: CONSTRAINTS_ISSUE for c in cases if "expected-constraints" in c}
-    )
-    return failures
+    return {c["id"]: CONSTRAINTS_ISSUE for c in cases if "expected-constraints" in c}
 
 
 def detail_expected_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
     """Map the id of each case that ``test_case_detail`` fails to its issue."""
-    failures = {c["id"]: LOCATIONS_ISSUE for c in cases if "expected-locations" in c}
-    failures.update(
-        {c["id"]: CONSTRAINTS_ISSUE for c in cases if "expected-constraints" in c}
-    )
-    return failures
+    return {c["id"]: CONSTRAINTS_ISSUE for c in cases if "expected-constraints" in c}

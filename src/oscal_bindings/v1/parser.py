@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from oscal_bindings.v1._base import DOCUMENT_TYPE_ERROR
 from oscal_bindings.v1._branches import select_branch_errors
+from oscal_bindings.v1._locations import locate_entries
 from oscal_bindings.v1.models import (
     AssessmentPlanDocument,
     AssessmentResultsDocument,
@@ -61,8 +62,12 @@ class OscalParseError(Exception):
     For each other parse error, ``limit`` is ``None``. Test an ``OscalParseError``
     with ``error.limit is not None``.
 
-    ``errors`` holds the structured entries, in the Pydantic entry shape. A
-    schema-conformance failure gives one entry for each failing location. The
+    ``errors`` holds the structured entries. Each has the keys ``type``,
+    ``location``, ``msg``, and ``input``. ``location`` is the Normalized Path
+    (RFC 9535) of the failing node, such as ``$['catalog']['metadata']``. It
+    names no wrapper class and no union member. For a missing member or an
+    unknown member it is the path of the object that holds the member. A
+    schema-conformance failure gives one entry for each fault. The
     ``input`` of such an entry is the failing value when it is a string, a
     number, a boolean, or a null. When the failing value is an object or an
     array, ``input`` is ``OscalParseError.OMITTED_INPUT``, so the error holds
@@ -73,8 +78,9 @@ class OscalParseError(Exception):
     names the limit, such as ``json_depth_limit`` or ``json_digit_limit``, and
     whose ``input`` is ``None``. For a JSON limit, ``line`` and ``column`` give the
     position in the JSON text, and ``column`` counts UTF-8 bytes, not
-    characters. An input that names no document type gives one
-    ``oscal_document_type`` entry at ``loc == ()``. For a JSON object, its
+    characters. An entry for a JSON limit has the ``location`` ``$``. An input
+    that names no document type gives one ``oscal_document_type`` entry at the
+    ``location`` ``$``. For a JSON object, its
     ``msg`` names the keys of the object.
     """
 
@@ -161,7 +167,7 @@ def _limit_entry(e: ValidationError) -> dict[str, Any] | None:
             line, column = (int(match[1]), int(match[2])) if match else (None, None)
             return {
                 "type": kind,
-                "loc": (),
+                "location": "$",
                 "msg": message,
                 "input": None,
                 "line": line,
@@ -193,6 +199,45 @@ def _omit_container_inputs(errors: list[Any]) -> list[Any]:
     ]
 
 
+def _no_value(_text: str) -> None:
+    """Build no number for the scan of `_reject_duplicate_keys`."""
+
+
+def _no_pairs(pairs: list[tuple[str, Any]]) -> None:
+    """Raise `_DuplicateKeyError` when one object has a key twice; build no dict."""
+    if len({key for key, _ in pairs}) != len(pairs):
+        raise _DuplicateKeyError
+
+
+class _DuplicateKeyError(Exception):
+    """Internal signal of `_no_pairs`; never leaves `_reject_duplicate_keys`."""
+
+
+def _reject_duplicate_keys(data: str | bytes) -> None:
+    """Raise `OscalParseError` when an object of an accepted document repeats a key.
+
+    The standard library scanner decodes the escapes of each key before it calls
+    the hook. The scan builds no number, so ``sys.set_int_max_str_digits`` has no
+    effect on it. A failure of the scan itself fails closed (design D1).
+    """
+    failure: str | None = None
+    try:
+        json.loads(
+            data,
+            object_pairs_hook=_no_pairs,
+            parse_int=_no_value,
+            parse_float=_no_value,
+            parse_constant=_no_value,
+        )
+    except _DuplicateKeyError:
+        failure = "Invalid JSON: an object has two members with the same key"
+    except (ValueError, RecursionError):
+        failure = "Invalid JSON: the check for duplicate keys did not finish"
+    # Raised outside the handler, so the error has no chained exception.
+    if failure is not None:
+        raise OscalParseError(failure)
+
+
 def parse_oscal(data: str | bytes) -> OscalDocument:
     """Parse an OSCAL JSON document into a typed Pydantic model.
 
@@ -207,24 +252,33 @@ def parse_oscal(data: str | bytes) -> OscalDocument:
 
     Raises:
         OscalParseError: If the input is not valid JSON, contains
-            invalid UTF-8 bytes, does not conform to the OSCAL schema, or
-            exceeds the JSON depth limit or the JSON digit limit.
+            invalid UTF-8 bytes, does not conform to the OSCAL schema,
+            exceeds the JSON depth limit or the JSON digit limit, or has an
+            object with two members of the same key. A document with a schema
+            fault or a limit fault gets that error, not the duplicate-key
+            error.
     """
     limit: dict[str, Any] | None = None
     errors: list[Any] = []
     try:
-        return OscalDocument.model_validate_json(data)
+        doc = OscalDocument.model_validate_json(data)
     except ValidationError as e:
         limit = _limit_entry(e)
         if limit is None:
             # Name the root keys before the inputs are replaced (design D3).
-            errors = _omit_container_inputs(
-                select_branch_errors(
-                    _name_root_keys(e.errors()), lambda: json.loads(data)
+            errors = locate_entries(
+                _omit_container_inputs(
+                    select_branch_errors(
+                        _name_root_keys(e.errors()), lambda: json.loads(data)
+                    )
                 )
             )
     except ValueError as e:
         raise OscalParseError(f"Invalid JSON: {e}") from e
+    else:
+        # Runs on an accepted document only (design D1).
+        _reject_duplicate_keys(data)
+        return doc
     # Raised outside the handler, so that neither __cause__ nor __context__
     # holds the ValidationError and its copy of the input.
     if limit is not None:
@@ -306,11 +360,13 @@ def validate_oscal(data: str | bytes) -> bool:
             the OSCAL schema.
 
     Returns:
-        True if the document is valid, False otherwise.
+        True if the document is valid, False otherwise. An object with two
+        members of the same key makes the document invalid.
     """
     try:
         OscalDocument.model_validate_json(data)
-    except (ValidationError, ValueError):
+        _reject_duplicate_keys(data)
+    except (ValidationError, ValueError, OscalParseError):
         return False
     else:
         return True

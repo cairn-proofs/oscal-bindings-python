@@ -65,7 +65,7 @@ Each check runs in pydantic-core with the Rust `regex` engine. The pattern liter
 
 | Symbol | Kind | Purpose |
 |--------|------|---------|
-| `parse_oscal(data)` | function | `str \| bytes` → `OscalDocument` via `model_validate_json` |
+| `parse_oscal(data)` | function | `str \| bytes` → `OscalDocument` via `model_validate_json`, then a `json.loads` scan that rejects a duplicate key; each error entry holds a Normalized Path `location` (`v1/_locations.py`) |
 | `parse_oscal_file(path)` | function | Reads file as **bytes**, delegates to `parse_oscal`; `FileNotFoundError` for a missing path, `OscalReadError` for another read failure |
 | `OscalReadError` | exception | Subclass of `OSError`; a file-path parse raises it for a read failure that is not a missing path |
 | `serialize_oscal(model, *, indent=2)` | function | `model_dump_json(by_alias=True, exclude_none=True)` |
@@ -106,7 +106,7 @@ Each check runs in pydantic-core with the Rust `regex` engine. The pattern liter
 - `_build_element_map()` — introspects `oscal_bindings.v1.models` for each manifest type by its run-time form (a `BaseModel` subclass, an `Enum` subclass, or a `types.UnionType` alias that `models` defines), building `{kebab-name: type}`; result cached in module-level `_ELEMENT_MAP`. The set is pinned by the `element-types/all` corpus case.
 - `validate_element` calls `model_validate(element)` for a model, and a `TypeAdapter` (made on first use, cached in `_ADAPTERS`) for an enum or a union; dict input stays alias-only from the models' defaults.
 - `get_supported_element_types() -> list[str]` — sorted kebab names.
-- `validate_element(element: Any, element_type: str) -> ElementValidationResult` — raises `OscalUnknownElementTypeError` for an unrecognized type and `OscalLimitExceededError` for an element over the depth limit; otherwise returns a result with `valid` and a list of `ValidationError(path, message)`.
+- `validate_element(element: Any, element_type: str) -> ElementValidationResult` — raises `OscalUnknownElementTypeError` for an unrecognized type and `OscalLimitExceededError` for an element over the depth limit; otherwise returns a result with `valid` and a list of `ValidationError(location, message)`.
 - Dataclasses `ElementValidationResult` and `ValidationError` (re-exported as `ElementValidationError`).
 
 ## 6. `v1/__init__.py` — version package surface
