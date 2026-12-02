@@ -700,6 +700,8 @@ def test_artifact_corpus_validates_the_same(
     # valid document (`a@b`, an internationalized address). PRS-018 allows both,
     # so only the comparison above covers it with formats on.
     format_rejected = {"valid/email-forms.json"} if formats else set()
+    # An exemption that the validator no longer needs fails here.
+    assert not any(results[n] for n in format_rejected)
     assert all(
         results[n]
         for n in documents

@@ -1,12 +1,14 @@
 """Conformance runner: the pinned OSCAL bindings corpus, run against this binding.
 
 One test per case in ``corpus/<release>/cases.json`` of the pinned spec
-artifact (``tests/support/spec_artifact.py``). The operations and case fields
-are defined in the artifact's ``corpus/<release>/README.md``. A case listed in
-``tests/support/expected_failures.py`` is a strict expected failure: when the
-defect is fixed, the case passes unexpectedly and the run fails until the entry
-is removed. The runner ignores any ``known-defects`` field in the corpus; this
-binding keeps its own list.
+artifact (``tests/support/spec_artifact.py``). A case with
+``expected-locations`` or ``expected-constraints`` also has a detail test. The
+operations and case fields are defined in the artifact's
+``corpus/<release>/README.md``. A case that a rule of
+``tests/support/expected_failures.py`` selects is a strict expected failure:
+when the defect is fixed, the case passes unexpectedly and the run fails until
+the rule is removed. The runner ignores any ``known-defects`` field in the
+corpus; this binding keeps its own rules.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import re
 import tempfile
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -37,10 +40,7 @@ from oscal_bindings import (
     OscalReadError,
     OscalUnknownElementTypeError,
 )
-from oscal_bindings.models import DocumentId, Hash
-from oscal_bindings.v1.extensions.validate_element import (
-    ValidationError as ElementValidationError,
-)
+from oscal_bindings.models import BackMatterResourceRlink, DocumentId, Hash
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -217,7 +217,7 @@ def _load_cases(
             [
                 pytest.mark.xfail(
                     strict=True,
-                    raises=AssertionError if detail else None,
+                    raises=AssertionError,
                     reason=f"known defect: {issue}",
                 )
             ]
@@ -373,7 +373,7 @@ def _yaml_parse_file(case: dict[str, Any], src: Path) -> None:
 
 
 def _assessment_period(case: dict[str, Any], src: Path) -> None:
-    doc = OscalDoc(ob.parse_oscal(src.read_bytes()))
+    doc = OscalDoc(ob.parse_oscal(_input(case, src)))
     if "expected-category" in case:
         _expect_error(case, doc.assessment_period)
         return
@@ -465,13 +465,25 @@ def _build_hash(case: dict[str, Any]) -> None:
     _build(case, ob.make_hash, dict(case["arguments"]))
 
 
+def _hashes(items: list[dict[str, Any]]) -> list[Hash]:
+    """Give each item as the hash of the binding, with no validation."""
+    return [Hash.model_construct(**item) for item in items]
+
+
+def _rlink(item: dict[str, Any]) -> BackMatterResourceRlink:
+    """Give the item as the rlink of the binding, with no validation."""
+    fields = dict(item)
+    if "hashes" in fields:
+        fields["hashes"] = _hashes(fields["hashes"])
+    return BackMatterResourceRlink.model_construct(**fields)
+
+
 def _build_rlink(case: dict[str, Any]) -> None:
     arguments = dict(case["arguments"])
     if "media-type" in arguments:
         arguments["media_type"] = arguments.pop("media-type")
     if "hashes" in arguments:
-        # The runner gives the builder the element with no validation.
-        arguments["hashes"] = [Hash.model_construct(**h) for h in arguments["hashes"]]
+        arguments["hashes"] = _hashes(arguments["hashes"])
     _build(case, ob.make_rlink, arguments)
 
 
@@ -479,6 +491,8 @@ def _build_resource(case: dict[str, Any]) -> None:
     arguments = dict(case["arguments"])
     if "identifier" in arguments:
         arguments["uuid"] = arguments.pop("identifier")
+    if "rlinks" in arguments:
+        arguments["rlinks"] = [_rlink(item) for item in arguments["rlinks"]]
     if "document-ids" in arguments:
         arguments["document_ids"] = [
             DocumentId.model_construct(**d) for d in arguments.pop("document-ids")
@@ -587,7 +601,7 @@ def test_yaml_case_with_the_pure_python_parser(
 
 
 def test_every_expected_failure_names_a_corpus_case() -> None:
-    """Each entry of the local expected-failure list is a case of the pinned corpus."""
+    """Each case id that a local expected-failure rule gives is in the pinned corpus."""
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
     listed = set(expected_failures(cases)) | set(detail_expected_failures(cases))
     listed |= set(DUPLICATE_KEY_CASES)
@@ -677,7 +691,7 @@ def test_location_helper_raises_only_assertion_error() -> None:
             check_locations(bad, ["$"])
     # An object with no ``location`` attribute is not an entry.
     with pytest.raises(AssertionError):
-        check_locations([ElementValidationError("p", "m")], ["$"])
+        check_locations([SimpleNamespace(path="p", message="m")], ["$"])
 
 
 def test_constraint_helper_compares_pairs_as_multisets() -> None:

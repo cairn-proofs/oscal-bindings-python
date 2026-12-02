@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from support import spec_artifact
-from support.expected_failures import detail_expected_failures, expected_failures
+from support.expected_failures import DUPLICATE_KEY_CASES
 from support.scripts import load_script
 
 from oscal_bindings import v1
@@ -179,5 +179,5 @@ def test_expected_failures_are_local_and_the_pinned_corpus_holds_none() -> None:
     assert "defect-twins" not in cases
     assert not [c["id"] for c in cases["cases"] if "known-defects" in c]
     ids = {c["id"] for c in cases["cases"]}
-    assert set(expected_failures(cases["cases"])) <= ids
-    assert set(detail_expected_failures(cases["cases"])) <= ids
+    # The other rules read the corpus fields; only these ids are literals.
+    assert set(DUPLICATE_KEY_CASES) <= ids

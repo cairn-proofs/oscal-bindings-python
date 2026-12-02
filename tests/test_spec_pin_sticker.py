@@ -35,25 +35,10 @@ _BADGE_ROW = re.compile(r'<p align="center">(.*?)</p>', re.DOTALL)
 _BADGE = re.compile(r'<a href="([^"]+)"><img alt="[^"]*" src="([^"]+)"></a>')
 
 
-def _pin_file_holds(pin: object, version: str) -> bool:
-    """Tell whether the ``version`` member of the pin file is ``version`` (SRF-009)."""
-    return isinstance(pin, dict) and pin.get("version") == version
-
-
-@pytest.mark.spec("SRF-009.01")
+@pytest.mark.spec("SRF-009.01", "SRF-009.02")
 def test_spec_pin_file_holds_the_pinned_version():
     pin = json.loads((REPO_ROOT / "spec-pin.json").read_text(encoding="utf-8"))
     assert pin == {"version": SPEC_ARTIFACT_VERSION}
-    assert _pin_file_holds(pin, SPEC_ARTIFACT_VERSION)
-
-
-@pytest.mark.spec("SRF-009.02")
-def test_a_pin_file_with_another_version_does_not_meet_the_condition():
-    pin = json.loads((REPO_ROOT / "spec-pin.json").read_text(encoding="utf-8"))
-    assert not _pin_file_holds(
-        {**pin, "version": "0.1.0+oscal.1.2.3"}, SPEC_ARTIFACT_VERSION
-    )
-    assert not _pin_file_holds({}, SPEC_ARTIFACT_VERSION)
 
 
 def test_readme_badge_row_starts_with_the_version_badge():
