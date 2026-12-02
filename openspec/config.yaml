@@ -20,7 +20,7 @@ context: |
    precedents, tenets, etc.
   When exploring, proposing, or designing, NEVER extend the scope beyond what is explicitly stated in the context. 
    If you find an edge case or ambiguity that seems to justify extending the scope, stop and seek clarification. 
-   Work that the stated goal needs in order to be usable or correct is in scope, not an extension: if leaving it
+   Work that the stated goal needs to be usable or correct is in scope, not an extension: if leaving it
    out would make the deliverable broken or useless, include it and say so.
   Discussion during exploration may raise questions or considerations that are ruled out. Do not include those in
    the artifacts. Future readers will not understand answers to questions that were never asked.

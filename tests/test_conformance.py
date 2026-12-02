@@ -1,23 +1,33 @@
 """Conformance runner: the pinned OSCAL bindings corpus, run against this binding.
 
 One test per case in ``corpus/<release>/cases.json`` of the pinned spec
-artifact (``tests/support/spec_artifact.py``). The operations and case fields
-are defined in the artifact's ``corpus/<release>/README.md``. A case listed in
-``tests/support/expected_failures.py`` is a strict expected failure: when the
-defect is fixed, the case passes unexpectedly and the run fails until the entry
-is removed. The runner ignores any ``known-defects`` field in the corpus; this
-binding keeps its own list.
+artifact (``tests/support/spec_artifact.py``). A case with
+``expected-locations`` or ``expected-constraints`` also has a detail test. The
+operations and case fields are defined in the artifact's
+``corpus/<release>/README.md``. A case that a rule of
+``tests/support/expected_failures.py`` selects is a strict expected failure:
+when the defect is fixed, the case passes unexpectedly and the run fails until
+the rule is removed. The runner ignores any ``known-defects`` field in the
+corpus; this binding keeps its own rules.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import tempfile
+from collections import Counter
+from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from support.canonical_json import canonicalize, normalize_datetime
-from support.expected_failures import EXPECTED_FAILURES
+from support.expected_failures import (
+    DUPLICATE_KEY_CASES,
+    detail_expected_failures,
+    expected_failures,
+)
 from support.spec_artifact import corpus_root, schema_path
 
 import oscal_bindings as ob
@@ -30,11 +40,10 @@ from oscal_bindings import (
     OscalReadError,
     OscalUnknownElementTypeError,
 )
-from oscal_bindings.models import DocumentId, Hash
+from oscal_bindings.models import BackMatterResourceRlink, DocumentId, Hash
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 TYPED_PARSERS: dict[str, Callable[[str | bytes], Any]] = {
     "catalog": ob.parse_catalog,
@@ -47,6 +56,16 @@ TYPED_PARSERS: dict[str, Callable[[str | bytes], Any]] = {
     "mapping-collection": ob.parse_mapping_collection,
 }
 
+YAML_TYPED_PARSERS: dict[str, Callable[[str | bytes], Any]] = {
+    "catalog": ob.parse_catalog_yaml,
+    "profile": ob.parse_profile_yaml,
+    "component-definition": ob.parse_component_definition_yaml,
+    "system-security-plan": ob.parse_system_security_plan_yaml,
+    "assessment-plan": ob.parse_assessment_plan_yaml,
+    "assessment-results": ob.parse_assessment_results_yaml,
+    "plan-of-action-and-milestones": ob.parse_plan_of_action_and_milestones_yaml,
+    "mapping-collection": ob.parse_mapping_collection_yaml,
+}
 
 #: Each class with its category. A subclass comes before its parent.
 _CATEGORIES: tuple[tuple[type[BaseException], str], ...] = (
@@ -71,15 +90,137 @@ def category(error: BaseException) -> str | None:
     return None
 
 
-def _load_cases(operation_prefix: str = "") -> list[Any]:
+#: The only parent in the category tree (ERR-009).
+_PARENT_CATEGORY = {"document-type-mismatch": "parse-error"}
+
+
+def assert_category_tree(error: BaseException, expected: str) -> None:
+    """Assert the error is in ``expected`` and its ancestor, and in no other category.
+
+    A test for a category is true when the category is ``expected`` or an ancestor
+    of it, and false for each other category (corpus README, ERR-009).
+    """
+    in_tree = {expected}
+    if expected in _PARENT_CATEGORY:
+        in_tree.add(_PARENT_CATEGORY[expected])
+    for error_class, name in _CATEGORIES:
+        assert isinstance(error, error_class) is (name in in_tree), (
+            f"{type(error).__name__} is {'not ' if name in in_tree else ''}in the "
+            f"category {name}, expected category {expected}"
+        )
+
+
+def _raised(run: Callable[[], object]) -> BaseException:
+    """Run ``run`` and return the exception that it raises.
+
+    A run that does not raise fails with ``AssertionError``, as each other failed
+    check does. ``pytest.raises`` fails with a different exception class.
+    """
+    try:
+        run()
+    except Exception as error:
+        return error
+    msg = "DID NOT RAISE"
+    raise AssertionError(msg)
+
+
+#: The input forms of each operation. An operation not in the table has no input form.
+_INPUT_FORMS: dict[str, frozenset[str | None]] = {
+    "round-trip": frozenset({None, "bytes", "path"}),
+    "parse": frozenset({None, "bytes"}),
+    "yaml-round-trip": frozenset({None, "bytes", "path"}),
+    "yaml-parse": frozenset({None, "bytes"}),
+    "facade": frozenset({None, "bytes", "path"}),
+}
+
+_CATEGORY_ONLY = frozenset({"expected-category"})
+_BUILDER = frozenset(
+    {
+        "expected-category",
+        "expected-constraints",
+        "expected-element",
+        "expected-uuid",
+    }
+)
+#: The ``expected*`` fields that the runner checks for each operation.
+_EXPECTED_FIELDS: dict[str, frozenset[str]] = {
+    "round-trip": frozenset({"expected"}),
+    "parse": frozenset(
+        {
+            "expected-category",
+            "expected-constraints",
+            "expected-locations",
+            "expected-max-failures",
+            "expected-min-failures",
+        }
+    ),
+    "parse-typed": _CATEGORY_ONLY,
+    "parse-file": _CATEGORY_ONLY,
+    "assessment-period": frozenset({"expected-category", "expected-period"}),
+    "validate-element": frozenset(
+        {
+            "expected-category",
+            "expected-constraints",
+            "expected-locations",
+            "expected-valid",
+        }
+    ),
+    "yaml-round-trip": frozenset({"expected", "expected-absent-keys"}),
+    "yaml-parse": frozenset({"expected-category", "expected-min-failures"}),
+    "yaml-parse-file": _CATEGORY_ONLY,
+    "yaml-parse-typed": _CATEGORY_ONLY,
+    "element-types": frozenset({"expected"}),
+    "build-hash": _BUILDER,
+    "build-rlink": _BUILDER,
+    "build-resource": _BUILDER,
+    "facade": frozenset({"expected", "expected-category"}),
+}
+
+
+def unsupported(case: dict[str, Any]) -> list[str]:
+    """List the parts of a case that the runner does not support.
+
+    The parts are the operation, the input form, and the ``expected*`` fields. The
+    corpus README states that a runner reports such a case as not run, not as passed.
+    """
+    operation = case["operation"]
+    if operation not in OPERATIONS:
+        return [f"operation {operation}"]
+    found = []
+    form = case.get("input-form")
+    if form not in _INPUT_FORMS.get(operation, frozenset({None})):
+        found.append(f"input form {form} of {operation}")
+    fields = _EXPECTED_FIELDS.get(operation, frozenset())
+    found.extend(
+        f"field {name} of {operation}"
+        for name in sorted(case)
+        if name.startswith("expected") and name not in fields
+    )
+    return found
+
+
+def _load_cases(
+    operation_prefix: str = "",
+    *,
+    detail: bool = False,
+) -> list[Any]:
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
+    issues = detail_expected_failures(cases) if detail else expected_failures(cases)
     params = []
     for case in cases:
         if not case["operation"].startswith(operation_prefix):
             continue
-        issue = EXPECTED_FAILURES.get(case["id"])
+        if detail and not _has_detail(case):
+            continue
+        issue = issues.get(case["id"])
         marks = (
-            [pytest.mark.xfail(strict=True, reason=f"known defect: {issue}")]
+            [
+                pytest.mark.xfail(
+                    strict=True,
+                    raises=AssertionError,
+                    reason=f"known defect: {issue}",
+                )
+            ]
             if issue
             else []
         )
@@ -87,70 +228,123 @@ def _load_cases(operation_prefix: str = "") -> list[Any]:
     return params
 
 
+def _has_detail(case: dict[str, Any]) -> bool:
+    return "expected-locations" in case or "expected-constraints" in case
+
+
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     """Parametrize ``case`` with every corpus case. A fetch failure fails the run.
 
-    ``yaml_case`` takes the YAML cases only.
+    ``yaml_case`` takes the YAML cases only. ``detail_case`` takes the cases with
+    ``expected-locations`` or ``expected-constraints``.
     """
     if "case" in metafunc.fixturenames:
         metafunc.parametrize("case", _load_cases())
     if "yaml_case" in metafunc.fixturenames:
         metafunc.parametrize("yaml_case", _load_cases("yaml-"))
+    if "detail_case" in metafunc.fixturenames:
+        metafunc.parametrize("detail_case", _load_cases(detail=True))
 
 
 def _expect_error(case: dict[str, Any], run: Callable[[], object]) -> BaseException:
     """Run ``run`` and assert it raises the case's expected category."""
-    with pytest.raises(Exception) as info:  # noqa: PT011 -- the category is checked below
-        run()
-    error = info.value
+    error = _raised(run)
     got = category(error)
     assert got is not None, f"unmapped error {type(error).__name__}: {error}"
     assert got == case["expected-category"], f"category {got}: {error}"
+    assert_category_tree(error, case["expected-category"])
     return error
 
 
-def _round_trip(case: dict[str, Any], src: Path) -> None:
+def _input(case: dict[str, Any], src: Path) -> str | bytes:
+    """Give the input as ``input-form`` states: bytes for ``bytes``, else UTF-8 text.
+
+    The form ``path`` gives the path to the binding, so its callers do not use this
+    function for the operation under test.
+    """
     data = src.read_bytes()
-    doc = ob.parse_oscal(data.decode("utf-8"))
-    TYPED_PARSERS[case["document-type"]](data)
-    assert ob.validate_oscal(data) is True
+    return data if case.get("input-form") == "bytes" else data.decode("utf-8")
+
+
+def _round_trip(case: dict[str, Any], src: Path) -> None:
+    text = src.read_text("utf-8")
+    form = case.get("input-form")
+    if form == "path":
+        doc = ob.parse_oscal_file(src)
+    else:
+        doc = ob.parse_oscal(_input(case, src))
+    # The typed parser gets the text of the input for each form.
+    TYPED_PARSERS[case["document-type"]](text)
+    assert ob.validate_oscal(text) is True
     expected = (corpus_root() / case["expected"]).read_bytes()
     assert canonicalize(ob.serialize_oscal(doc)) == expected
 
 
-def _parse(case: dict[str, Any], src: Path) -> None:
-    data: str | bytes = src.read_bytes()
-    if case.get("input-form") != "bytes":
-        data = data.decode("utf-8")
+def _parse_error(case: dict[str, Any], src: Path) -> OscalParseError:
+    """Parse the input with the generic parser and return the error of the category."""
+    data = _input(case, src)
     error = _expect_error(case, lambda: ob.parse_oscal(data))
+    assert isinstance(error, OscalParseError)
+    return error
+
+
+def _parse(case: dict[str, Any], src: Path) -> None:
+    error = _parse_error(case, src)
     minimum = case.get("expected-min-failures")
     if minimum is not None:
-        assert isinstance(error, OscalParseError)
         assert len(error.errors) >= minimum, error.errors
     maximum = case.get("expected-max-failures")
     if maximum is not None:
-        assert isinstance(error, OscalParseError)
         assert len(error.errors) <= maximum, error.errors
-    assert ob.validate_oscal(data) is False
+    assert ob.validate_oscal(_input(case, src)) is False
+
+
+def _yaml_parse_again(case: dict[str, Any], text: str) -> Any:
+    """Parse the serialized YAML with the form of the first parse."""
+    form = case.get("input-form")
+    if form == "bytes":
+        return ob.parse_oscal_yaml(text.encode("utf-8"))
+    if form == "path":
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "serialized.yaml"
+            path.write_text(text, encoding="utf-8")
+            return ob.parse_oscal_yaml_file(path)
+    return ob.parse_oscal_yaml(text)
+
+
+def _keys(node: object) -> set[str]:
+    """Collect the keys of each mapping at any depth."""
+    if isinstance(node, dict):
+        return {str(k) for k in node} | {k for v in node.values() for k in _keys(v)}
+    if isinstance(node, list):
+        return {k for v in node for k in _keys(v)}
+    return set()
 
 
 def _yaml_round_trip(case: dict[str, Any], src: Path) -> None:
     # Parse the YAML input, serialize to JSON, and compare its canonical form
-    # with `expected`. Then serialize to YAML, parse that, serialize to JSON,
-    # and compare again. The non-raising validity check does not apply to a
-    # yaml-round-trip input (corpus README).
-    data = src.read_bytes()
+    # with `expected`. Then serialize to YAML, parse that with the form of the
+    # first parse, serialize to JSON, and compare again. The non-raising
+    # validity check does not apply to a yaml-round-trip input (corpus README).
     expected = (corpus_root() / case["expected"]).read_bytes()
-    doc = ob.parse_oscal_yaml(data)
+    if case.get("input-form") == "path":
+        doc = ob.parse_oscal_yaml_file(src)
+    else:
+        doc = ob.parse_oscal_yaml(_input(case, src))
     assert canonicalize(ob.serialize_oscal(doc)) == expected
-    reparsed = ob.parse_oscal_yaml(ob.serialize_oscal_yaml(doc))
+    serialized = ob.serialize_oscal_yaml(doc)
+    reparsed = _yaml_parse_again(case, serialized)
     assert canonicalize(ob.serialize_oscal(reparsed)) == expected
+    absent = case.get("expected-absent-keys")
+    if absent is not None:
+        import yaml
+
+        present = sorted(set(absent) & _keys(yaml.safe_load(serialized)))
+        assert present == [], f"the serialized YAML holds absent keys: {present}"
 
 
 def _yaml_parse(case: dict[str, Any], src: Path) -> None:
-    data: str | bytes = src.read_bytes()
-    if case.get("input-form") != "bytes":
-        data = data.decode("utf-8")
+    data = _input(case, src)
     error = _expect_error(case, lambda: ob.parse_oscal_yaml(data))
     minimum = case.get("expected-min-failures")
     if minimum is not None:
@@ -160,7 +354,12 @@ def _yaml_parse(case: dict[str, Any], src: Path) -> None:
 
 def _parse_typed(case: dict[str, Any], src: Path) -> None:
     parser = TYPED_PARSERS[case["document-type"]]
-    _expect_error(case, lambda: parser(src.read_bytes()))
+    _expect_error(case, lambda: parser(src.read_text("utf-8")))
+
+
+def _yaml_parse_typed(case: dict[str, Any], src: Path) -> None:
+    parser = YAML_TYPED_PARSERS[case["document-type"]]
+    _expect_error(case, lambda: parser(src.read_text("utf-8")))
 
 
 def _parse_file(case: dict[str, Any], src: Path) -> None:
@@ -168,8 +367,13 @@ def _parse_file(case: dict[str, Any], src: Path) -> None:
     assert str(src) in str(error)
 
 
+def _yaml_parse_file(case: dict[str, Any], src: Path) -> None:
+    error = _expect_error(case, lambda: ob.parse_oscal_yaml_file(src))
+    assert str(src) in str(error)
+
+
 def _assessment_period(case: dict[str, Any], src: Path) -> None:
-    doc = OscalDoc(ob.parse_oscal(src.read_bytes()))
+    doc = OscalDoc(ob.parse_oscal(_input(case, src)))
     if "expected-category" in case:
         _expect_error(case, doc.assessment_period)
         return
@@ -261,13 +465,25 @@ def _build_hash(case: dict[str, Any]) -> None:
     _build(case, ob.make_hash, dict(case["arguments"]))
 
 
+def _hashes(items: list[dict[str, Any]]) -> list[Hash]:
+    """Give each item as the hash of the binding, with no validation."""
+    return [Hash.model_construct(**item) for item in items]
+
+
+def _rlink(item: dict[str, Any]) -> BackMatterResourceRlink:
+    """Give the item as the rlink of the binding, with no validation."""
+    fields = dict(item)
+    if "hashes" in fields:
+        fields["hashes"] = _hashes(fields["hashes"])
+    return BackMatterResourceRlink.model_construct(**fields)
+
+
 def _build_rlink(case: dict[str, Any]) -> None:
     arguments = dict(case["arguments"])
     if "media-type" in arguments:
         arguments["media_type"] = arguments.pop("media-type")
     if "hashes" in arguments:
-        # The runner gives the builder the element with no validation.
-        arguments["hashes"] = [Hash.model_construct(**h) for h in arguments["hashes"]]
+        arguments["hashes"] = _hashes(arguments["hashes"])
     _build(case, ob.make_rlink, arguments)
 
 
@@ -275,6 +491,8 @@ def _build_resource(case: dict[str, Any]) -> None:
     arguments = dict(case["arguments"])
     if "identifier" in arguments:
         arguments["uuid"] = arguments.pop("identifier")
+    if "rlinks" in arguments:
+        arguments["rlinks"] = [_rlink(item) for item in arguments["rlinks"]]
     if "document-ids" in arguments:
         arguments["document_ids"] = [
             DocumentId.model_construct(**d) for d in arguments.pop("document-ids")
@@ -294,6 +512,8 @@ OPERATIONS: dict[str, Callable[..., None]] = {
     "element-types": _element_types,
     "yaml-round-trip": _yaml_round_trip,
     "yaml-parse": _yaml_parse,
+    "yaml-parse-file": _yaml_parse_file,
+    "yaml-parse-typed": _yaml_parse_typed,
     "build-hash": _build_hash,
     "build-rlink": _build_rlink,
     "build-resource": _build_resource,
@@ -302,9 +522,65 @@ OPERATIONS: dict[str, Callable[..., None]] = {
 
 def test_case(case: dict[str, Any]) -> None:
     """Run one corpus case and compare its result with the expected result."""
-    assert case["operation"] in OPERATIONS, f"unknown operation {case['operation']}"
+    assert unsupported(case) == [], "the runner does not support this case"
     inputs = [corpus_root() / case["input"]] if "input" in case else []
     OPERATIONS[case["operation"]](case, *inputs)
+
+
+def _entry_text(entry: object, name: str) -> str:
+    """Read the string field ``name`` of a failure entry, a mapping or an object.
+
+    Raises ``AssertionError`` when the entry has no such field, so a binding that
+    reports no such field fails the case as the other failed checks do.
+    """
+    value = entry.get(name) if isinstance(entry, dict) else getattr(entry, name, None)
+    assert isinstance(value, str), f"the failure entry has no {name}: {entry!r}"
+    return value
+
+
+def check_locations(entries: list[Any], expected: list[str]) -> None:
+    """Compare the ``location`` of each entry with ``expected`` as multisets."""
+    got = [_entry_text(entry, "location") for entry in entries]
+    assert Counter(got) == Counter(expected), f"locations {sorted(got)}"
+
+
+def check_constraints(entries: list[Any], expected: list[dict[str, str]]) -> None:
+    """Compare the ``id`` and ``location`` pairs with ``expected`` as multisets."""
+    got = [(_entry_text(e, "id"), _entry_text(e, "location")) for e in entries]
+    want = [(item["id"], item["location"]) for item in expected]
+    assert Counter(got) == Counter(want), f"constraint failures {sorted(got)}"
+
+
+def test_case_detail(detail_case: dict[str, Any]) -> None:
+    """Compare the failure entries of a case with its locations or constraints.
+
+    The case has ``expected-locations`` or ``expected-constraints``.
+
+    The comparison is by multiset, as the corpus README states. A case that
+    reaches no entries of the binding fails with ``AssertionError``.
+    """
+    case = detail_case
+    assert unsupported(case) == [], "the runner does not support this case"
+    operation = case["operation"]
+    entries: list[Any]
+    if operation == "parse":
+        error = _parse_error(case, corpus_root() / case["input"])
+        if error.limit is not None:
+            return
+        entries = list(error.errors)
+    elif operation == "validate-element":
+        element = json.loads((corpus_root() / case["input"]).read_text("utf-8"))
+        result = ob.validate_element(element, case["element-type"])
+        assert result.valid is case["expected-valid"], result.errors
+        entries = list(result.errors or [])
+    else:
+        # A builder case: the runner checks only the validation error (corpus README).
+        OPERATIONS[operation](case)
+        return
+    if "expected-locations" in case:
+        check_locations(entries, case["expected-locations"])
+    if "expected-constraints" in case:
+        check_constraints(entries, case["expected-constraints"])
 
 
 def test_yaml_case_with_the_pure_python_parser(
@@ -325,9 +601,11 @@ def test_yaml_case_with_the_pure_python_parser(
 
 
 def test_every_expected_failure_names_a_corpus_case() -> None:
-    """Each entry of the local expected-failure list is a case of the pinned corpus."""
+    """Each case id that a local expected-failure rule gives is in the pinned corpus."""
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
-    stale = sorted(set(EXPECTED_FAILURES) - {case["id"] for case in cases})
+    listed = set(expected_failures(cases)) | set(detail_expected_failures(cases))
+    listed |= set(DUPLICATE_KEY_CASES)
+    stale = sorted(listed - {case["id"] for case in cases})
     assert stale == [], f"expected failures not in the pinned corpus: {stale}"
 
 
@@ -344,3 +622,106 @@ def test_every_category_is_mapped() -> None:
         category(OscalParseError("Failed to parse")),
     }
     assert set(index["categories"]) == mapped
+
+
+def test_a_case_with_an_unsupported_part_is_not_a_pass() -> None:
+    """The runner reports an unknown operation, input form, or ``expected*`` field."""
+    base = {
+        "id": "x",
+        "operation": "parse",
+        "input": "i",
+        "expected-category": "parse-error",
+    }
+    assert unsupported(base) == []
+    assert unsupported({**base, "expected-foo": 1}) == ["field expected-foo of parse"]
+    assert unsupported({**base, "input-form": "path"}) == ["input form path of parse"]
+    assert unsupported({**base, "operation": "bogus"}) == ["operation bogus"]
+    # A field that another operation checks does not count for this one.
+    assert unsupported({**base, "expected-absent-keys": []}) == [
+        "field expected-absent-keys of parse"
+    ]
+    # An operation with no input form table has no input form.
+    assert unsupported({"operation": "element-types", "input-form": "bytes"}) == [
+        "input form bytes of element-types"
+    ]
+
+
+def test_every_corpus_case_is_supported() -> None:
+    """The runner supports the operation, input form, and fields of each pinned case."""
+    cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
+    assert {c["id"]: unsupported(c) for c in cases if unsupported(c)} == {}
+
+
+class _NotAParseError(Exception):
+    """Stands for a document-type error that is not a subclass of the parse error."""
+
+
+def test_category_tree_accepts_the_ancestor_of_the_category() -> None:
+    assert_category_tree(OscalDocumentTypeMismatchError("x"), "document-type-mismatch")
+    assert_category_tree(OscalParseError("x"), "parse-error")
+    assert_category_tree(FileNotFoundError(), "not-found")
+    assert_category_tree(OscalReadError(), "read-error")
+
+
+def test_category_tree_rejects_an_error_outside_the_tree() -> None:
+    # A parse error is not in the document-type-mismatch category.
+    with pytest.raises(AssertionError):
+        assert_category_tree(OscalParseError("x"), "document-type-mismatch")
+    # The mismatch error is in its own category and in the parse-error category, so
+    # an error with no parent fails the check for the parent.
+    with pytest.raises(AssertionError):
+        assert_category_tree(_NotAParseError("x"), "document-type-mismatch")
+    # A read error and a not-found error are not parse errors.
+    with pytest.raises(AssertionError):
+        assert_category_tree(OscalReadError(), "parse-error")
+
+
+def test_location_helper_compares_as_multisets() -> None:
+    entries = [{"location": "$['a']"}, {"location": "$['a']"}, {"location": "$['b']"}]
+    check_locations(entries, ["$['b']", "$['a']", "$['a']"])
+    with pytest.raises(AssertionError):
+        check_locations(entries, ["$['a']", "$['b']"])
+    with pytest.raises(AssertionError):
+        check_locations(entries, ["$['a']", "$['b']", "$['b']"])
+
+
+def test_location_helper_raises_only_assertion_error() -> None:
+    for bad in ([{"loc": ("a",)}], [{"location": None}], [ValueError("x")], [42]):
+        with pytest.raises(AssertionError):
+            check_locations(bad, ["$"])
+    # An object with no ``location`` attribute is not an entry.
+    with pytest.raises(AssertionError):
+        check_locations([SimpleNamespace(path="p", message="m")], ["$"])
+
+
+def test_constraint_helper_compares_pairs_as_multisets() -> None:
+    entries = [
+        {"id": "one", "location": "$['a']"},
+        {"id": "one", "location": "$['a']"},
+        {"id": "two", "location": "$['a']"},
+    ]
+    check_constraints(
+        entries,
+        [
+            {"id": "two", "location": "$['a']"},
+            {"id": "one", "location": "$['a']"},
+            {"id": "one", "location": "$['a']"},
+        ],
+    )
+    # One id at one location twice is not the same as once.
+    with pytest.raises(AssertionError):
+        check_constraints(
+            entries,
+            [{"id": "one", "location": "$['a']"}, {"id": "two", "location": "$['a']"}],
+        )
+    # The same id at another location is a different failure.
+    with pytest.raises(AssertionError):
+        check_constraints(
+            [{"id": "one", "location": "$['b']"}], [{"id": "one", "location": "$['a']"}]
+        )
+
+
+def test_constraint_helper_raises_only_assertion_error() -> None:
+    for bad in ([{"id": "one"}], [{"location": "$"}], [{"id": 1, "location": "$"}]):
+        with pytest.raises(AssertionError):
+            check_constraints(bad, [{"id": "one", "location": "$"}])

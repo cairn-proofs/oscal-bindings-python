@@ -21,9 +21,9 @@ from pinned_archive import PinnedArchive, ensure_pinned_archive, http_get
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-SPEC_ARTIFACT_VERSION = "0.8.0+oscal.1.2.3"
+SPEC_ARTIFACT_VERSION = "0.10.0+oscal.1.2.3"
 SPEC_ARTIFACT_SHA256 = (
-    "3da20cc6127e033d82e47046435caefe2b3a7ad7554908da264e5f4fe7f48dda"
+    "7c1df8149fd2e2051056537b62e2c4434632cf72628d51f57fde9d411af4021b"
 )
 # The `+` of the version is written as %2B in the URL path.
 _URL_VERSION = SPEC_ARTIFACT_VERSION.replace("+", "%2B")

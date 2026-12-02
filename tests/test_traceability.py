@@ -89,6 +89,19 @@ def test_every_public_operation_has_an_entry() -> None:
     assert not missing, f"public operations without a record entry: {missing}"
 
 
+@pytest.mark.spec("SRF-003.05")
+def test_a_generated_model_type_has_no_entry() -> None:
+    """SRF-003.05: the record has no entry for an exported generated type."""
+    assert v1.CatalogDocument is models.CatalogDocument
+    assert "CatalogDocument" in v1.__all__
+    recorded = {op["name"] for op in _load_record()["operations"]}
+    generated = {
+        name for name in v1.__all__ if getattr(models, name, None) is getattr(v1, name)
+    }
+    assert "CatalogDocument" in generated
+    assert sorted(recorded & generated) == []
+
+
 def test_no_entry_for_a_name_outside_the_surface() -> None:
     """Each entry names a current public operation, so the record cannot rot."""
     recorded = {op["name"] for op in _load_record()["operations"]}
@@ -109,11 +122,23 @@ def test_cited_identifiers_resolve_in_the_pinned_index() -> None:
 
 
 def test_yaml_operations_cite_the_contract_requirements() -> None:
-    """The YAML operations cite YML-005 to YML-008 (proposal item 7, issue #31)."""
+    """The YAML operations cite YML-005 to YML-008 and the parse failure rules."""
     by_name = {op["name"]: op for op in _load_record()["operations"]}
-    assert by_name["parse_oscal_yaml"].get("requirements") == ["YML-005", "PRS-013"]
+    assert by_name["parse_oscal_yaml"].get("requirements") == [
+        "YML-005",
+        "PRS-013",
+        "PRS-015",
+        "PRS-021",
+        "PRS-022",
+    ]
     file_op = by_name["parse_oscal_yaml_file"]
-    assert file_op.get("requirements") == ["YML-006", "PRS-013"]
+    assert file_op.get("requirements") == [
+        "YML-006",
+        "PRS-013",
+        "PRS-015",
+        "PRS-021",
+        "PRS-022",
+    ]
     assert by_name["serialize_oscal_yaml"].get("requirements") == ["YML-008"]
     typed = (
         "parse_catalog_yaml",
