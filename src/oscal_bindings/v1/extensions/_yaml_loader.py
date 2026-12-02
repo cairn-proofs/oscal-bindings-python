@@ -48,8 +48,8 @@ from oscal_bindings.v1.parser import (
     JSON_DIGIT_LIMIT,
     JSON_DIGIT_LIMIT_MSG,
     OscalParseError,
+    _parse_json,
     _read_oscal_file,
-    parse_oscal,
 )
 
 if TYPE_CHECKING:
@@ -820,10 +820,10 @@ def parse_oscal_yaml(data: str | bytes) -> OscalDocument:
     """Implement `parse_oscal_yaml`."""
     text, bad = _convert(data)
     if not bad:
-        return parse_oscal(text)
+        return _parse_json(text, check_duplicate_keys=False)
     schema_entries: list[Any] = []
     try:
-        parse_oscal(text)
+        _parse_json(text, check_duplicate_keys=False)
     except OscalParseError as exc:
         if exc.limit is not None:
             raise

@@ -44,7 +44,7 @@ Peak traced memory of one parse, measured with `tracemalloc` on Python 3.14 (`sc
 | Flow mapping of 150,000 unknown short keys, `parse_oscal` | 2.0 MB | 191 MB | about 96x |
 | Flow mapping of 150,000 unknown short keys, `parse_oscal_yaml` | 1.7 MB | 193 MB | about 114x |
 
-The JSON rows include the duplicate-key check (#101). Before it, the catalog peaked at 35 MB and the mapping at 144 MB. See [Duplicate-key check](#duplicate-key-check).
+The JSON catalog row includes the duplicate-key check (#101); before it, the catalog peaked at 35 MB. The mapping rows include the conversion of error entries to locations (#101); before it, they peaked at 144 MB and 148 MB. See [Duplicate-key check](#duplicate-key-check).
 
 The limits on alias expansion and nesting depth do not bound the size of the input. Memory grows linearly with the input size, at a higher factor for YAML than for JSON. A node-dense input costs more on both paths:
 
@@ -138,19 +138,20 @@ The failing parse takes about 10% to 25% longer, and the peak does not change.
 
 ## Duplicate-key check
 
-Python 3.14. Since #101, `parse_oscal` and `validate_oscal` run `json.loads` a second time on a document that Pydantic accepted. The scan uses `object_pairs_hook` and builds no dict and no number, and it raises when one object has a key twice. A parse that fails the schema does not run it. The YAML parsers call `parse_oscal` on the JSON text that they build, so they run the check too. Median of 9 runs for JSON and 5 runs for YAML, on the catalog:
+Python 3.14. Since #101, `parse_oscal` and `validate_oscal` run `json.loads` a second time on a document that Pydantic accepted. The scan uses `object_pairs_hook` and builds no dict and no number, and it raises when one object has a key twice. A parse that fails the schema does not run it. The YAML parsers do not run it: the YAML reader rejects a duplicate key itself. Median of 9 runs for JSON and 5 runs for YAML, on the catalog:
 
 | | Before | After |
 |---|---|---|
 | `parse_oscal(bytes)`, GC enabled | 56.3 ms | 81.8 ms |
 | `parse_oscal(bytes)`, GC disabled | 42.4 ms | 67.8 ms |
-| `parse_oscal_yaml`, GC enabled | 595 ms | 616 ms |
-| `parse_oscal_yaml`, GC disabled | 513 ms | 532 ms |
+| `parse_oscal_yaml`, GC enabled | 595 ms | 609 ms |
+| `parse_oscal_yaml`, GC disabled | 513 ms | 522 ms |
 | Peak memory of `parse_oscal` (catalog) | 35.3 MB | 66.7 MB |
 | Peak memory of `parse_oscal_yaml` (catalog) | 84.3 MB | 84.3 MB |
-| Peak memory of `parse_oscal` (150,000-key mapping) | 144.4 MB | 191.0 MB |
 
-The scan adds about 25 ms to a JSON parse of the catalog, and about 31 MB to its peak, because the scanner decodes the strings of the document and builds the pair list of each object. The peak of the YAML parse is set by the YAML walk, so the scan does not change it.
+The scan adds about 25 ms to a JSON parse of the catalog, and about 31 MB to its peak, because the scanner decodes the strings of the document and builds the pair list of each object. The YAML parse does not run the scan, so its change (14 ms and 9 ms) is run-to-run noise and the conversion of locations. The peak of the YAML parse is set by the YAML walk.
+
+The invalid 150,000-key mapping peaks higher too (144 MB to 191 MB for JSON, 146 MB to 193 MB for YAML). It runs no scan, because it fails the schema. The cost comes from the conversion of its 150,000 error entries to locations.
 
 ## Design changes with a measured effect
 

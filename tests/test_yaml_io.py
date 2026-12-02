@@ -341,10 +341,11 @@ class TestEveryBadScalarIsReported:
             "limit", errors=[{"type": "json_depth_limit"}], limit="json_depth"
         )
 
-        def fail(_text: str) -> None:
+        def fail(_text: str, *, check_duplicate_keys: bool) -> None:
+            assert check_duplicate_keys is False
             raise limit
 
-        monkeypatch.setattr(_yaml_loader, "parse_oscal", fail)
+        monkeypatch.setattr(_yaml_loader, "_parse_json", fail)
         with pytest.raises(OscalParseError) as info:
             parse_oscal_yaml(_component_with_start("0x10"))
         assert info.value is limit
@@ -1277,3 +1278,20 @@ class TestTypedYamlParsers:
             for module in (ob, ob.v1, ob.extensions, ob.v1.extensions):
                 assert getattr(module, func_name) is func
                 assert func_name in module.__all__
+
+
+class TestNoSecondScan:
+    """The YAML reader rejects duplicate keys, so the JSON step does not scan."""
+
+    def test_the_yaml_parse_runs_no_duplicate_key_scan(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from oscal_bindings.v1 import parser
+
+        def fail(_data: object) -> None:
+            raise AssertionError
+
+        monkeypatch.setattr(parser, "_reject_duplicate_keys", fail)
+        assert parse_oscal_yaml(_component_with_start("1")) is not None
+        with pytest.raises(OscalParseError):
+            parse_oscal_yaml(_component_with_start("0x10"))

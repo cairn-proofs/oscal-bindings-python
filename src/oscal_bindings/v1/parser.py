@@ -238,25 +238,11 @@ def _reject_duplicate_keys(data: str | bytes) -> None:
         raise OscalParseError(failure)
 
 
-def parse_oscal(data: str | bytes) -> OscalDocument:
-    """Parse an OSCAL JSON document into a typed Pydantic model.
+def _parse_json(data: str | bytes, *, check_duplicate_keys: bool) -> OscalDocument:
+    """Implement `parse_oscal`.
 
-    Args:
-        data: A valid OSCAL JSON document, as either a `str` or `bytes`.
-            Passing `bytes` skips an intermediate UTF-8 decode and is
-            preferable when the document comes from a byte-source
-            (HTTP response body, S3 GET, file read, etc.).
-
-    Returns:
-        An OscalDocument instance representing the parsed document.
-
-    Raises:
-        OscalParseError: If the input is not valid JSON, contains
-            invalid UTF-8 bytes, does not conform to the OSCAL schema,
-            exceeds the JSON depth limit or the JSON digit limit, or has an
-            object with two members of the same key. A document with a schema
-            fault or a limit fault gets that error, not the duplicate-key
-            error.
+    The YAML parsers pass ``check_duplicate_keys=False``: the YAML reader
+    rejects a duplicate key itself, so the JSON text that it builds has none.
     """
     limit: dict[str, Any] | None = None
     errors: list[Any] = []
@@ -277,7 +263,8 @@ def parse_oscal(data: str | bytes) -> OscalDocument:
         raise OscalParseError(f"Invalid JSON: {e}") from e
     else:
         # Runs on an accepted document only (design D1).
-        _reject_duplicate_keys(data)
+        if check_duplicate_keys:
+            _reject_duplicate_keys(data)
         return doc
     # Raised outside the handler, so that neither __cause__ nor __context__
     # holds the ValidationError and its copy of the input.
@@ -289,6 +276,29 @@ def parse_oscal(data: str | bytes) -> OscalDocument:
         f"Failed to parse OSCAL document: {len(errors)} validation error(s)",
         errors=errors,
     )
+
+
+def parse_oscal(data: str | bytes) -> OscalDocument:
+    """Parse an OSCAL JSON document into a typed Pydantic model.
+
+    Args:
+        data: A valid OSCAL JSON document, as either a `str` or `bytes`.
+            Passing `bytes` skips an intermediate UTF-8 decode and is
+            preferable when the document comes from a byte-source
+            (HTTP response body, S3 GET, file read, etc.).
+
+    Returns:
+        An OscalDocument instance representing the parsed document.
+
+    Raises:
+        OscalParseError: If the input is not valid JSON, contains
+            invalid UTF-8 bytes, does not conform to the OSCAL schema,
+            exceeds the JSON depth limit or the JSON digit limit, or has an
+            object with two members of the same key. A document with a schema
+            fault or a limit fault gets that error, not the duplicate-key
+            error.
+    """
+    return _parse_json(data, check_duplicate_keys=True)
 
 
 def parse_oscal_file(path: Path | str) -> OscalDocument:
