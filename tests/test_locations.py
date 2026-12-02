@@ -136,8 +136,14 @@ class TestConversionSteps:
 
     def test_locate_entries_replaces_loc_and_url(self) -> None:
         (entry,) = locate_entries([_entry("string_type", "catalog", "uuid")])
-        assert list(entry) == ["type", "location", "msg", "input"]
+        assert list(entry) == ["type", "msg", "input", "location"]
         assert entry["location"] == "$['catalog']['uuid']"
+
+    def test_locate_entries_consumes_its_list(self) -> None:
+        entries = [_entry("string_type", "catalog", "uuid")]
+        kept = locate_entries(entries)
+        assert entries == []
+        assert [e["location"] for e in kept] == ["$['catalog']['uuid']"]
 
 
 class TestAliases:

@@ -1283,3 +1283,38 @@ class TestDuplicateKeys:
             assert str(_duplicate_error(parse, _TITLE_TWICE)) == DUPLICATE_KEY_MSG, name
         assert validate_oscal(_TITLE_TWICE) is False
         assert validate_oscal(_TITLE_TWICE.encode()) is False
+
+
+class TestDuplicateKeyScanText:
+    """The scan reads bytes as Latin-1 and runs before the validation."""
+
+    TEXT = "caf\u00e9 \u20ac \U0001f600"
+
+    def _catalog(self, title: str, extra: str = "") -> bytes:
+        text = MINIMAL_CATALOG.replace(
+            '"title": "Test Catalog"', f'"title": {title}{extra}'
+        )
+        return text.encode()
+
+    def test_a_document_with_non_ascii_text_parses(self) -> None:
+        data = self._catalog(json.dumps(self.TEXT, ensure_ascii=False))
+        doc = parse_oscal(data)
+        assert doc.root.catalog.metadata.title == self.TEXT  # type: ignore[union-attr]
+        assert validate_oscal(data) is True
+
+    @pytest.mark.parametrize("escaped", [False, True], ids=["raw", "escaped-key"])
+    def test_a_duplicate_key_beside_non_ascii_text_is_found(
+        self, escaped: bool
+    ) -> None:
+        key = '"\\u0074itle"' if escaped else '"title"'
+        data = self._catalog(json.dumps(self.TEXT, ensure_ascii=False), f', {key}: "x"')
+        assert str(_duplicate_error(parse_oscal, data.decode())) == DUPLICATE_KEY_MSG
+        with pytest.raises(OscalParseError, match="same key"):
+            parse_oscal(data)
+        assert validate_oscal(data) is False
+
+    def test_invalid_utf8_gets_its_own_error(self) -> None:
+        data = self._catalog('"x"') + b"\xff"
+        with pytest.raises(OscalParseError) as info:
+            parse_oscal(data)
+        assert "same key" not in str(info.value)

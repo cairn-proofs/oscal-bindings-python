@@ -39,12 +39,12 @@ Peak traced memory of one parse, measured with `tracemalloc` on Python 3.14 (`sc
 
 | Input | Input size | Peak | Factor |
 |---|---|---|---|
-| Catalog, `parse_oscal` | 10.4 MB | 67 MB | about 6.4x |
+| Catalog, `parse_oscal` | 10.4 MB | 35 MB | about 3.4x |
 | Catalog, `parse_oscal_yaml` | 7.3 MB | 84 MB | about 11x |
-| Flow mapping of 150,000 unknown short keys, `parse_oscal` | 2.0 MB | 191 MB | about 96x |
-| Flow mapping of 150,000 unknown short keys, `parse_oscal_yaml` | 1.7 MB | 193 MB | about 114x |
+| Flow mapping of 150,000 unknown short keys, `parse_oscal` | 2.0 MB | 157 MB | about 79x |
+| Flow mapping of 150,000 unknown short keys, `parse_oscal_yaml` | 1.7 MB | 159 MB | about 94x |
 
-The JSON catalog row includes the duplicate-key check (#101); before it, the catalog peaked at 35 MB. The mapping rows include the conversion of error entries to locations (#101); before it, they peaked at 144 MB and 148 MB. See [Duplicate-key check](#duplicate-key-check).
+The mapping rows include the conversion of error entries to locations (#101); before it, they peaked at 144 MB and 148 MB. The catalog row includes the duplicate-key check, which adds nothing to the peak. See [Duplicate-key check](#duplicate-key-check).
 
 The limits on alias expansion and nesting depth do not bound the size of the input. Memory grows linearly with the input size, at a higher factor for YAML than for JSON. A node-dense input costs more on both paths:
 
@@ -138,27 +138,32 @@ The failing parse takes about 10% to 25% longer, and the peak does not change.
 
 ## Duplicate-key check
 
-Python 3.14. Since #101, `parse_oscal` and `validate_oscal` run `json.loads` a second time on a document that Pydantic accepted. The scan uses `object_pairs_hook` and builds no dict and no number, and it raises when one object has a key twice. A parse that fails the schema does not run it. The YAML parsers do not run it: the YAML reader rejects a duplicate key itself. Median of 9 runs for JSON and 5 runs for YAML, on the catalog:
+Python 3.14. Since #101, `parse_oscal` and `validate_oscal` scan the text with `json.loads` for an object that has a key twice. The scan uses `object_pairs_hook`, builds no dict and no number, and keeps nothing between objects. The YAML parsers do not run it: the YAML reader rejects a duplicate key itself. A JSON parse that fails the schema runs the scan too, because the scan runs before the validation and its result is used only for an accepted document. Median of 9 runs for JSON and 5 runs for YAML, on the catalog:
 
-| | Before | After |
-|---|---|---|
-| `parse_oscal(bytes)`, GC enabled | 56.3 ms | 81.8 ms |
-| `parse_oscal(bytes)`, GC disabled | 42.4 ms | 67.8 ms |
-| `parse_oscal_yaml`, GC enabled | 595 ms | 609 ms |
-| `parse_oscal_yaml`, GC disabled | 513 ms | 522 ms |
-| Peak memory of `parse_oscal` (catalog) | 35.3 MB | 66.7 MB |
-| Peak memory of `parse_oscal_yaml` (catalog) | 84.3 MB | 84.3 MB |
+| | Before #101 | Scan after validation, UTF-8 text | Now |
+|---|---|---|---|
+| `parse_oscal(bytes)`, GC enabled | 56.3 ms | 81.8 ms | 77.8 ms |
+| `parse_oscal(bytes)`, GC disabled | 42.4 ms | 67.8 ms | 63.0 ms |
+| `parse_oscal_yaml`, GC enabled | 595 ms | 616 ms | 608 ms |
+| `parse_oscal_yaml`, GC disabled | 513 ms | 532 ms | 517 ms |
+| Peak memory of `parse_oscal` (catalog) | 35.3 MB | 66.7 MB | 35.3 MB |
 
-The scan adds about 25 ms to a JSON parse of the catalog, and about 31 MB to its peak, because the scanner decodes the strings of the document and builds the pair list of each object. The YAML parse does not run the scan, so its change (14 ms and 9 ms) is run-to-run noise and the conversion of locations. The peak of the YAML parse is set by the YAML walk.
+Three measured facts shaped the design:
 
-The invalid 150,000-key mapping peaks higher too (144 MB to 191 MB for JSON, 146 MB to 193 MB for YAML). It runs no scan, because it fails the schema. The cost comes from the conversion of its 150,000 error entries to locations.
+1. The scan costs about 15 ms (the scanner alone, with a no-op hook) plus about 4 ms for the hook. Python's `json` builds each string of the document, so the scan cannot be much cheaper. A thread does not help: both the scan and pydantic-core hold the GIL.
+2. The peak came from the text that `json.loads(bytes)` decodes. The catalog has non-ASCII characters, so a UTF-8 decode needs two bytes for each character (about 21 MB). The scan decodes `bytes` as Latin-1 instead, one byte for each character (about 10 MB), and the scan is about 5 ms faster. This is safe because the keys of an accepted document are ASCII field aliases.
+3. The scan ran after the validation, while the model was alive, so its text added to the peak of the model. Running the scan first lets the scan free its memory before the validation starts. The peak is then the larger of the two, which is the peak of the model.
+
+A failing parse pays the scan too. The catalog without `metadata` takes 92 ms, against 77 ms before #101.
+
+The conversion of error entries to locations (`v1/_locations.py`) costs time and memory for an input with very many errors. The invalid 150,000-key mapping (JSON) takes 303 ms against 162 ms before #101, and peaks at 157 MB against 144 MB. The first version of the conversion peaked at 191 MB. These changes cut it: it edits the entries in place and empties the input list, it asks Pydantic for no `url`, it caches the text of each field alias, and it checks for a contradicted shape entry only when one exists.
 
 ## Design changes with a measured effect
 
 | Change | Effect | Measured on |
 |---|---|---|
 | Union fields validate `left_to_right` (#43) | About 18% faster parse of the catalog, because validation stops at the first variant that validates, which is the variant that smart mode picks. | The catalog |
-| Duplicate-key check after a successful parse (#101) | Cost, not a gain: +25 ms on the JSON parse of the catalog (56 ms to 82 ms with GC on), +31 MB peak. | See [Duplicate-key check](#duplicate-key-check) |
+| Duplicate-key check before the validation, on Latin-1 text (#101) | Cost, not a gain: +21 ms on the JSON parse of the catalog (56 ms to 78 ms with GC on), no change to the peak. Scanning after the validation on UTF-8 text cost +26 ms and +31 MB. | See [Duplicate-key check](#duplicate-key-check) |
 | An error entry keeps no copy of an object or array input (#42) | Peak of the 150,000-key invalid mapping: 297 MB to 144 MB. Held after the raise, for a catalog without `metadata`: 25.7 MB to 1.6 KB. | See [Memory](#memory) |
 
 ## How to measure

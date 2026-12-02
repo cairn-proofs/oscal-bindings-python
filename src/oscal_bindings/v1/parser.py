@@ -191,12 +191,12 @@ def _name_root_keys(errors: list[Any]) -> list[Any]:
 def _omit_container_inputs(errors: list[Any]) -> list[Any]:
     """Replace each object or array ``input`` with the sentinel (#42)."""
     omitted = OscalParseError.OMITTED_INPUT
-    return [
-        {**entry, "input": omitted}
-        if isinstance(entry.get("input"), dict | list)
-        else entry
-        for entry in errors
-    ]
+    for entry in errors:
+        # The entries are the fresh dicts of one ``errors()`` call, so edit them
+        # in place: a copy of each would double the memory of a large error.
+        if isinstance(entry.get("input"), dict | list):
+            entry["input"] = omitted
+    return errors
 
 
 def _no_value(_text: str) -> None:
@@ -213,26 +213,39 @@ class _DuplicateKeyError(Exception):
     """Internal signal of `_no_pairs`; never leaves `_reject_duplicate_keys`."""
 
 
-def _reject_duplicate_keys(data: str | bytes) -> None:
-    """Raise `OscalParseError` when an object of an accepted document repeats a key.
+def _duplicate_key_failure(data: str | bytes) -> str | None:
+    """Return the message of the duplicate-key failure of ``data``, or None.
 
     The standard library scanner decodes the escapes of each key before it calls
     the hook. The scan builds no number, so ``sys.set_int_max_str_digits`` has no
-    effect on it. A failure of the scan itself fails closed (design D1).
+    effect on it. A failure of the scan itself is a failure too, so the check
+    fails closed (design D1). The function never raises.
+
+    A ``bytes`` input is decoded as Latin-1, not UTF-8: the text then has one
+    byte for each character, which halves its size and speeds the scan. The
+    keys of a document that the schema accepts are field aliases, which are
+    ASCII, and Latin-1 keeps ASCII as it is. A key with another character
+    belongs to a document that fails the schema, and its verdict is not used.
     """
-    failure: str | None = None
+    text = data.decode("latin-1") if isinstance(data, bytes) else data
     try:
         json.loads(
-            data,
+            text,
             object_pairs_hook=_no_pairs,
             parse_int=_no_value,
             parse_float=_no_value,
             parse_constant=_no_value,
         )
     except _DuplicateKeyError:
-        failure = "Invalid JSON: an object has two members with the same key"
+        return "Invalid JSON: an object has two members with the same key"
     except (ValueError, RecursionError):
-        failure = "Invalid JSON: the check for duplicate keys did not finish"
+        return "Invalid JSON: the check for duplicate keys did not finish"
+    return None
+
+
+def _reject_duplicate_keys(data: str | bytes) -> None:
+    """Raise `OscalParseError` when ``data`` has an object with a repeated key."""
+    failure = _duplicate_key_failure(data)
     # Raised outside the handler, so the error has no chained exception.
     if failure is not None:
         raise OscalParseError(failure)
@@ -246,6 +259,10 @@ def _parse_json(data: str | bytes, *, check_duplicate_keys: bool) -> OscalDocume
     """
     limit: dict[str, Any] | None = None
     errors: list[Any] = []
+    # The scan runs first and its verdict is used only for an accepted
+    # document. The scan then holds no memory while the model exists, and a
+    # schema fault or a limit fault still gets its own error (design D1).
+    duplicate = _duplicate_key_failure(data) if check_duplicate_keys else None
     try:
         doc = OscalDocument.model_validate_json(data)
     except ValidationError as e:
@@ -255,16 +272,16 @@ def _parse_json(data: str | bytes, *, check_duplicate_keys: bool) -> OscalDocume
             errors = locate_entries(
                 _omit_container_inputs(
                     select_branch_errors(
-                        _name_root_keys(e.errors()), lambda: json.loads(data)
+                        _name_root_keys(e.errors(include_url=False)),
+                        lambda: json.loads(data),
                     )
                 )
             )
     except ValueError as e:
         raise OscalParseError(f"Invalid JSON: {e}") from e
     else:
-        # Runs on an accepted document only (design D1).
-        if check_duplicate_keys:
-            _reject_duplicate_keys(data)
+        if duplicate is not None:
+            raise OscalParseError(duplicate)
         return doc
     # Raised outside the handler, so that neither __cause__ nor __context__
     # holds the ValidationError and its copy of the input.

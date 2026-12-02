@@ -65,7 +65,7 @@ Each check runs in pydantic-core with the Rust `regex` engine. The pattern liter
 
 | Symbol | Kind | Purpose |
 |--------|------|---------|
-| `parse_oscal(data)` | function | `str \| bytes` → `OscalDocument` via `model_validate_json`, then a `json.loads` scan that rejects a duplicate key; each error entry holds a Normalized Path `location` (`v1/_locations.py`) |
+| `parse_oscal(data)` | function | `str \| bytes` → `OscalDocument` via `model_validate_json`, with a `json.loads` scan beforehand that rejects a duplicate key; each error entry holds a Normalized Path `location` (`v1/_locations.py`) |
 | `parse_oscal_file(path)` | function | Reads file as **bytes**, delegates to `parse_oscal`; `FileNotFoundError` for a missing path, `OscalReadError` for another read failure |
 | `OscalReadError` | exception | Subclass of `OSError`; a file-path parse raises it for a read failure that is not a missing path |
 | `serialize_oscal(model, *, indent=2)` | function | `model_dump_json(by_alias=True, exclude_none=True)` |

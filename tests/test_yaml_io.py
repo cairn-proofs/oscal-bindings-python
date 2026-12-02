@@ -1291,7 +1291,7 @@ class TestNoSecondScan:
         def fail(_data: object) -> None:
             raise AssertionError
 
-        monkeypatch.setattr(parser, "_reject_duplicate_keys", fail)
+        monkeypatch.setattr(parser, "_duplicate_key_failure", fail)
         assert parse_oscal_yaml(_component_with_start("1")) is not None
         with pytest.raises(OscalParseError):
             parse_oscal_yaml(_component_with_start("0x10"))

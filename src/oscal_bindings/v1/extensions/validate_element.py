@@ -175,7 +175,7 @@ def validate_element(element: Any, element_type: str) -> ElementValidationResult
         _validator(element_type)(element)
         return ElementValidationResult(valid=True)
     except PydanticValidationError as e:
-        entries = e.errors()
+        entries = e.errors(include_url=False)
         # Only a flag leaves the block: the entries hold the element as
         # ``input``, so the error must not chain to the ``ValidationError``.
         depth_exceeded = any(err["type"] == "recursion_loop" for err in entries)
