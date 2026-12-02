@@ -59,35 +59,47 @@ binding and from the pinned artifact `0.10.0+oscal.1.2.3`.
 
 ## Decisions
 
-### D1: Check duplicate keys with `json.loads` after Pydantic accepts the document
+### D1: Check duplicate keys with `json.loads` before Pydantic validates, and use the result for an accepted document
 
-`parse_oscal` and `validate_oscal` call `json.loads(data, object_pairs_hook=...)` after `model_validate_json` returns.
-The hook receives the decoded `(key, value)` pairs of one object. It raises when two keys are equal, and it returns
-`None` in other cases, so the scan does not build the dicts of the document. A hit raises
+`parse_oscal` and `validate_oscal` call `json.loads(text, object_pairs_hook=...)`. The hook receives the decoded
+`(key, value)` pairs of one object. It raises when two keys are equal, and it returns `None` in other cases, so the scan
+does not build the dicts of the document. In `parse_oscal` the scan runs before `model_validate_json`, and the parser
+keeps its result. The parser uses the result only when Pydantic accepts the document. A hit then raises
 `OscalParseError("Invalid JSON: an object has two members with the same key")` with no entries. The message does not
-quote the key, so a large key cannot make the error hold a large part of the input. `validate_oscal` returns `False`.
-The typed parsers, the file parsers, and `OscalDoc` call `parse_oscal`, so they inherit the check.
+quote the key, so a large key cannot make the error hold a large part of the input. `validate_oscal` validates first,
+and returns `False` for a hit. The typed parsers, the file parsers, and `OscalDoc` call `parse_oscal`, so they inherit
+the check. The YAML parsers do not run the scan, because the YAML reader rejects a duplicate key itself, so the JSON
+text that it builds has none.
 
 1. A document with a duplicate key and a schema fault gets the schema entries and no duplicate-key error. The input is a
    parse error in both cases, and the contract requires nothing more. Pydantic validated the last member of the
    duplicate, so the entries describe the document that the last member leaves.
-2. A document over a JSON limit gets the limit error as before, because the check runs only on an accepted document.
-   This also keeps `json.loads` away from a document that is nested far deeper than the limit, which can raise
-   `RecursionError`.
+2. A document over a JSON limit gets the limit error as before, because the scan result is not used for a rejected
+   document. A scan of a document that is nested far deeper than the limit can raise `RecursionError`. The scan catches
+   it and records a failure, and the failure is not used for a rejected document.
 3. The scan builds no number. It passes `parse_int`, `parse_float`, and `parse_constant` callables that return `None`.
    Without them, `json.loads` converts each integer with `int()`, which obeys `sys.set_int_max_str_digits`. Pydantic
    does not obey it, so a valid document would fail under a lower setting.
-4. The scan fails closed. A `ValueError` or a `RecursionError` from the scan raises
-   `OscalParseError("Invalid JSON: the check for duplicate keys did not finish")`, so the check never raises an
-   exception outside the error contract. A test lowers the recursion limit to reach this branch.
-5. The cost is a second parse of each valid input, in C. Task 5.1 measures time and peak memory, for JSON and for
-   YAML input, with
-   `scripts/bench_serialization.py` and `scripts/bench_memory.py` and records the numbers in `PERFORMANCE.md`.
+4. The scan fails closed. A `ValueError` or a `RecursionError` from the scan is a failure with the message
+   `Invalid JSON: the check for duplicate keys did not finish`, so the check never raises an exception outside the error
+   contract. A test makes the scan raise to reach this branch. A test that lowers the recursion limit does not reach it
+   on Python 3.12 and later, because the C scanner counts its own recursion.
+5. The scan decodes `bytes` as Latin-1, not UTF-8. The text then has one byte for each character. The catalog has
+   non-ASCII characters, and a UTF-8 decode needs two bytes for each character of the whole text. The Latin-1 text is
+   half the size, and the scan is faster. The result is the same for an accepted document, because each key of such a
+   document is a field alias, and each alias is ASCII. A key with another character belongs to a document that fails
+   the schema, and the parser does not use the result for it.
+6. The scan runs before the validation, so it frees its memory before the model exists. The peak is then the larger of
+   the two, which is the peak of the model. A scan after the validation adds the text of the scan to the model, and
+   measured +31 MB for the catalog.
+7. The cost is a second parse of each input, in C. Task 5.1 measures time and peak memory, for JSON and for YAML input,
+   with `scripts/bench_serialization.py` and `scripts/bench_memory.py` and records the numbers in `PERFORMANCE.md`.
+   Because the scan runs before the validation, a document that fails the schema pays for it too.
 
 Alternatives:
 
-1. Scan before validation. Rejected. Each invalid input pays for the scan, and a deep input can reach
-   `RecursionError` before the limit error.
+1. Scan after validation, on UTF-8 text. This was the first design. Rejected after measurement. It added 31 MB to the
+   peak of the catalog, because the text of the scan and the model were in memory together.
 2. A tokenizer in Python that finds duplicates without building values. Rejected. It is slower than the scanner in C and
    needs its own escape decoding.
 
@@ -169,8 +181,8 @@ purpose of `loc`.
 
 ## Risks / Trade-offs
 
-1. [A second parse of each valid input] → The scanner is in C and returns no objects. Task 5.1 measures time and memory
-   and records them.
+1. [A second parse of each input] → The scanner is in C and returns no objects. The scan runs before the validation and
+   decodes `bytes` as Latin-1, so it adds no memory to the peak. Task 5.1 measures time and memory and records them.
 2. [A caller reads `loc`, `url`, or `path`] → The change is marked **BREAKING**. The README, `docs/errors.md`, and the
    release notes name the new field.
 3. [A new schema adds a field alias that equals a label, or breaks the escape rule] → The tests of D2 fail at the pin
