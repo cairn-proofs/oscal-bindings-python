@@ -37,6 +37,8 @@ src/oscal_bindings/
                        # root_key_discriminator for OscalDocument.root
     _branches.py       # Selects the nested-union branch in validation failures (PRS-014);
                        # shared by parse_oscal and validate_element
+    _locations.py      # Pydantic loc -> RFC 9535 Normalized Path `location`, one entry for each
+                       # fault (PRS-021); shared by the parsers and validate_element
     _datetime.py       # OscalDateTime — datetime subclass that keeps every fraction digit
                        # (equality/order/hash count them; arithmetic limits in its docstring)
     _datatypes.py      # Hand-written OscalUri / OscalUriReference / OscalEmailAddress /
@@ -107,6 +109,7 @@ See `.agents/summary/workflows.md` for the flow diagram.
 <!-- meta: patterns-gotchas -->
 ## Repo-Specific Patterns & Gotchas
 
+- **Entries hold `location`, not `loc`; a duplicate JSON key is a parse error.** Each parse error entry and each `validate_element` failure has `location`, the Normalized Path of the failing node (no wrapper class, no union label; a missing or unknown member is located at its object). The Pydantic `loc` and `url` are gone (#101, breaking). `parse_oscal` and `validate_oscal` also run a `json.loads` scan that rejects an object with a repeated key; see DEVELOPING.md and [PERFORMANCE.md](PERFORMANCE.md#duplicate-key-check).
 - **Parsers accept `str | bytes`.** Passing `bytes` (from HTTP/S3/file) skips a UTF-8 decode; `parse_oscal_file` reads bytes deliberately. Invalid UTF-8 surfaces as `OscalParseError`, not `UnicodeDecodeError`.
 - **A file-path parse finds the error category from the read itself.** `_read_oscal_file` (`v1/parser.py`) makes no `Path.exists()` call: `read_bytes` raises, and `ENOENT`, `ENOTDIR`, or a `ValueError` (a NUL byte) gives `FileNotFoundError`; each other `OSError` gives `OscalReadError(OSError)`, which is not a parse error and not a not-found error (ERR-012). `exists()` hides the `errno` and changes its answer with the Python version. `parse_oscal_file`, `parse_oscal_yaml_file`, and `OscalDoc.from_file` all share this path.
 - **Typed parsers return the wrapper, not the body.** `parse_catalog()` returns `CatalogDocument` (access `.catalog.metadata...`). It `hasattr`-checks `doc.root` and raises `OscalDocumentTypeMismatchError("Document is not a Catalog")` (a subclass of `OscalParseError`) on mismatch.

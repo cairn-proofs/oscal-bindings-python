@@ -12,7 +12,7 @@
     { "name": "parse_plan_of_action_and_milestones", "requirements": ["PRS-003"] },
     { "name": "parse_mapping_collection", "requirements": ["PRS-003"] },
     { "name": "serialize_oscal", "requirements": ["SER-001", "SER-002", "SER-003", "SER-004", "SER-005"] },
-    { "name": "validate_oscal", "requirements": ["ERR-002"] },
+    { "name": "validate_oscal", "requirements": ["ERR-002", "PRS-020"] },
     { "name": "parse_oscal_yaml", "requirements": ["YML-005", "PRS-013", "PRS-015", "PRS-021", "PRS-022"] },
     { "name": "parse_oscal_yaml_file", "requirements": ["YML-006", "PRS-013", "PRS-015", "PRS-021", "PRS-022"] },
     { "name": "parse_catalog_yaml", "requirements": ["YML-007"] },

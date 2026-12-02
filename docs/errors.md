@@ -9,16 +9,24 @@ try:
     parse_oscal(invalid_json)
 except OscalParseError as e:
     print(e)          # Human-readable message
-    print(e.errors)   # Pydantic validation error details
+    print(e.errors)   # One entry for each fault, with its location
 ```
 
-The root key of the input (`catalog`, `profile`, and so on) selects the one document type that the parser validates the input against. So `e.errors` holds only the errors of that document type, and the first `loc` segment of each schema entry is its class name, for example `('CatalogDocument', 'catalog', 'controls', 0, 'id')`. A YAML parse that finds scalars matching no grammar returns those entries first, with a `loc` that has no class-name segment, followed by the schema entries (see [YAML](yaml.md)). An input with no known root key gives one entry with the `type` `oscal_document_type` and the `loc` `()`. For a JSON object, its message names the keys of the object:
+The root key of the input (`catalog`, `profile`, and so on) selects the one document type that the parser validates the input against. So `e.errors` holds only the errors of that document type.
+
+Each entry has a `location`: the [Normalized Path](https://www.rfc-editor.org/rfc/rfc9535.html#name-normalized-paths) (RFC 9535) of the failing node, for example `$['catalog']['controls'][0]['id']`. The path holds no class name and no union label. For a missing member or an unknown member, it is the path of the object that holds the member. An entry for a JSON limit has the location `$`. An entry has no `loc` and no `url`. A YAML parse that finds scalars matching no grammar returns those entries first, followed by the schema entries (see [YAML](yaml.md)).
+
+A JSON object that has the same key twice is an `OscalParseError` with no entries. The binding reports it only for a document that is otherwise valid, so a document with a schema fault gets the schema entries. A `validate_element` failure has a `location` too. It starts with `$[0]`, for example `$[0]['how-many']`.
+
+**Breaking change:** earlier releases gave each entry a `loc` tuple and a `url`, and each `validate_element` failure a dotted `path`. Read `entry["location"]` and `failure.location` instead.
+
+An input with no known root key gives one entry with the `type` `oscal_document_type` and the `location` `$`. For a JSON object, its message names the keys of the object:
 
 ```text
 Not an OSCAL document: no known root key (found: 'assessment_plan')
 ```
 
-The `input` of an entry is the failing value when that value is a string, a number, a boolean, or a null. When the failing value is an object or an array, `input` is the sentinel `OscalParseError.OMITTED_INPUT` (shown as `<omitted input>`), so the error holds no copy of the document. Use `loc` to find the value in your own input. The sentinel stays the same object through `copy` and `pickle`. To write the entries as JSON, pass `default=repr`:
+The `input` of an entry is the failing value when that value is a string, a number, a boolean, or a null. When the failing value is an object or an array, `input` is the sentinel `OscalParseError.OMITTED_INPUT` (shown as `<omitted input>`), so the error holds no copy of the document. Use `location` to find the value in your own input. The sentinel stays the same object through `copy` and `pickle`. To write the entries as JSON, pass `default=repr`:
 
 ```python
 if entry["input"] is OscalParseError.OMITTED_INPUT:

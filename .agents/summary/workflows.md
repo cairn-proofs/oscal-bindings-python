@@ -96,9 +96,11 @@ new spec artifact" for the full procedure and the reviewer checks.
 ```mermaid
 flowchart TD
     A["parse_oscal(data: str | bytes)"] --> B["OscalDocument.model_validate_json(data)"]
-    B -->|ValidationError| C["raise OscalParseError(.errors = pydantic errors)"]
+    B -->|ValidationError| C["raise OscalParseError(.errors = entries with location)"]
     B -->|ValueError / bad UTF-8| D["raise OscalParseError('Invalid JSON: ...')"]
-    B -->|ok| E["OscalDocument"]
+    B -->|ok| B2{"json.loads scan for a duplicate key"}
+    B2 -->|duplicate key| D2["raise OscalParseError(no entries)"]
+    B2 -->|ok| E["OscalDocument"]
     E --> F{"typed parser?"}
     F -->|"parse_catalog etc."| G["hasattr(doc.root, 'catalog')?"]
     G -->|yes| H["return doc.root (CatalogDocument)"]
@@ -163,7 +165,7 @@ flowchart TD
     B -->|no| C["raise OscalUnknownElementTypeError('Unknown element type')"]
     B -->|yes| D["model_class.model_validate(element)"]
     D -->|ok| E["ElementValidationResult(valid=True)"]
-    D -->|PydanticValidationError| F["ElementValidationResult(valid=False,<br/>errors=[ValidationError(path, message)])"]
+    D -->|PydanticValidationError| F["ElementValidationResult(valid=False,<br/>errors=[ValidationError(location, message)])"]
 ```
 
 `_ELEMENT_MAP` is built once at import time by introspecting `oscal_bindings.v1.models`.

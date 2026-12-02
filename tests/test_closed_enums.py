@@ -148,7 +148,7 @@ def test_document_with_how_many_many_fails() -> None:
     with pytest.raises(OscalParseError) as info:
         parse_oscal(text)
     assert any(
-        e["type"] == "enum" and tuple(e["loc"])[-1] == "how-many"
+        e["type"] == "enum" and e["location"].endswith("['how-many']")
         for e in info.value.errors
     ), info.value.errors
     assert validate_oscal(text) is False

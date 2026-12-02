@@ -75,7 +75,9 @@ def _assert_rejected(document: dict[str, Any], key: str) -> None:
     with pytest.raises(OscalParseError) as info:
         _parse(document)
     assert info.value.errors
-    assert any(key in error["loc"] for error in info.value.errors), info.value.errors
+    assert any(f"['{key}']" in error["location"] for error in info.value.errors), (
+        info.value.errors
+    )
 
 
 def _round_trip(document: dict[str, Any]) -> dict[str, Any]:

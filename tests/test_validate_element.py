@@ -61,9 +61,8 @@ class TestValidateElementInvalid:
         incomplete = {"uuid": "f47ac10b-58cc-4372-a567-0e02b2c3d479"}
         result = validate_element(incomplete, "observation")
         assert result.valid is False
-        assert any(
-            "description" in e.path or "description" in e.message for e in result.errors
-        )
+        assert {e.location for e in result.errors} == {"$[0]"}
+        assert len(result.errors) >= 2  # one for each missing member
 
 
 class TestValidateElementEnumAndUnion:
@@ -104,11 +103,11 @@ class TestValidateElementErrors:
             validate_element({}, "nonexistent-type")
         assert not isinstance(excinfo.value, OscalParseError)
 
-    def test_error_path_populated(self):
+    def test_error_location_populated(self):
         result = validate_element({}, "observation")
         assert result.valid is False
         for error in result.errors:
-            assert error.path is not None
+            assert error.location == "$[0]"
             assert error.message is not None
 
 
@@ -145,9 +144,9 @@ class TestNoUndocumentedLimit:
         result = validate_element({"resources": resources}, "back-matter")
         assert result.valid is False
         assert result.errors is not None
-        paths = {e.path for e in result.errors}
+        locations = {e.location for e in result.errors}
         for i in range(10_000):
-            assert f"resources.{i}.uuid" in paths
+            assert f"$[0]['resources'][{i}]" in locations
         assert len(result.errors) >= 10_000
 
 
