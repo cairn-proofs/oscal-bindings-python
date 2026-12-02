@@ -200,7 +200,7 @@ def _omit_container_inputs(errors: list[Any]) -> list[Any]:
 
 
 def _no_value(_text: str) -> None:
-    """Build no number for the scan of `_reject_duplicate_keys`."""
+    """Build no number for the scan of `_duplicate_key_failure`."""
 
 
 def _no_pairs(pairs: list[tuple[str, Any]]) -> None:
@@ -210,11 +210,15 @@ def _no_pairs(pairs: list[tuple[str, Any]]) -> None:
 
 
 class _DuplicateKeyError(Exception):
-    """Internal signal of `_no_pairs`; never leaves `_reject_duplicate_keys`."""
+    """Internal signal of `_no_pairs`; never leaves `_duplicate_key_failure`."""
 
 
 def _duplicate_key_failure(data: str | bytes) -> str | None:
     """Return the message of the duplicate-key failure of ``data``, or None.
+
+    Call it only on input that validation accepted. The scanner of ``json``
+    recurses on the C stack once for each nesting level, and only validation
+    bounds the depth: a hostile input can end the process.
 
     The standard library scanner decodes the escapes of each key before it calls
     the hook. The scan builds no number, so ``sys.set_int_max_str_digits`` has no
@@ -259,10 +263,6 @@ def _parse_json(data: str | bytes, *, check_duplicate_keys: bool) -> OscalDocume
     """
     limit: dict[str, Any] | None = None
     errors: list[Any] = []
-    # The scan runs first and its verdict is used only for an accepted
-    # document. The scan then holds no memory while the model exists, and a
-    # schema fault or a limit fault still gets its own error (design D1).
-    duplicate = _duplicate_key_failure(data) if check_duplicate_keys else None
     try:
         doc = OscalDocument.model_validate_json(data)
     except ValidationError as e:
@@ -280,8 +280,10 @@ def _parse_json(data: str | bytes, *, check_duplicate_keys: bool) -> OscalDocume
     except ValueError as e:
         raise OscalParseError(f"Invalid JSON: {e}") from e
     else:
-        if duplicate is not None:
-            raise OscalParseError(duplicate)
+        # Only an accepted document is scanned: its depth is within the limit,
+        # and a rejected one keeps its own error (design D1).
+        if check_duplicate_keys:
+            _reject_duplicate_keys(data)
         return doc
     # Raised outside the handler, so that neither __cause__ nor __context__
     # holds the ValidationError and its copy of the input.

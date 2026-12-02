@@ -23,6 +23,7 @@ from oscal_bindings import (
 )
 from oscal_bindings.v1 import models
 from oscal_bindings.v1._locations import (
+    _alias_segments,
     field_aliases,
     locate_entries,
     locate_faults,
@@ -48,7 +49,7 @@ def _locations(entries: list[dict[str, Any]]) -> list[str]:
 
 
 def _catalog(**catalog: Any) -> dict[str, Any]:
-    return {"catalog": {"uuid": UUID, "metadata": METADATA, **catalog}}
+    return {"catalog": {"uuid": UUID, "metadata": dict(METADATA), **catalog}}
 
 
 def _parse_error(document: dict[str, Any] | str) -> OscalParseError:
@@ -75,7 +76,7 @@ class TestConversionSteps:
         entry = _entry("extra_forbidden", "CatalogDocument", "catalog", "Metadata")
         assert _locations([entry]) == ["$['catalog']"]
 
-    @pytest.mark.parametrize("kind", ["missing", "extra_forbidden"])
+    @pytest.mark.parametrize("kind", ["missing", "extra_forbidden", "invalid_key"])
     def test_a_member_entry_gets_the_path_of_its_parent(self, kind: str) -> None:
         entry = _entry(kind, "catalog", "metadata", "title")
         assert _locations([entry]) == ["$['catalog']['metadata']"]
@@ -90,6 +91,19 @@ class TestConversionSteps:
         ]
         faults = locate_faults(entries)
         assert [(loc, e) for loc, e in faults] == [("$['catalog']['id']", entries[0])]
+
+    def test_a_member_entry_and_a_value_entry_at_one_path_are_two_faults(
+        self,
+    ) -> None:
+        entries = [
+            _entry("extra_forbidden", "catalog", "A", "groups"),
+            _entry("list_type", "catalog", "B", "groups"),
+        ]
+        assert _locations(entries) == ["$['catalog']", "$['catalog']['groups']"]
+
+    def test_an_entry_of_the_content_wins_over_a_shape_entry(self) -> None:
+        entries = [_entry("model_type", "A"), _entry("too_short", "list[Mapping]")]
+        assert locate_faults(entries) == [("$", entries[1])]
 
     def test_two_missing_members_of_one_object_are_two_faults(self) -> None:
         entries = [
@@ -138,6 +152,11 @@ class TestConversionSteps:
         (entry,) = locate_entries([_entry("string_type", "catalog", "uuid")])
         assert list(entry) == ["type", "msg", "input", "location"]
         assert entry["location"] == "$['catalog']['uuid']"
+
+    def test_a_name_of_the_input_is_not_cached(self) -> None:
+        name = "no-such-alias"
+        assert normalized_path((name,)) == f"$['{name}']"
+        assert name not in _alias_segments()
 
     def test_locate_entries_consumes_its_list(self) -> None:
         entries = [_entry("string_type", "catalog", "uuid")]
@@ -228,6 +247,32 @@ class TestGuardInputs:
         assert result.errors is not None
         assert [e.location for e in result.errors] == ["$[0][1]"]
 
+    @pytest.mark.spec("PRS-022.01")
+    def test_a_fault_of_a_value_stays_beside_an_unknown_member(self) -> None:
+        # The group holds both distinguishing properties, so the entries of
+        # both branches stay.
+        group = {"title": "g", "controls": 5, "groups": 5}
+        error = _parse_error(_catalog(groups=[group]))
+        at = "$['catalog']['groups'][0]"
+        assert sorted((e["type"], e["location"]) for e in error.errors) == [
+            ("extra_forbidden", at),
+            ("extra_forbidden", at),
+            ("list_type", f"{at}['controls']"),
+            ("list_type", f"{at}['groups']"),
+        ]
+
+    def test_an_empty_list_element_reports_its_length(self) -> None:
+        result = validate_element([], "mapping-collection-mappings")
+        assert result.errors is not None
+        (failure,) = result.errors
+        assert failure.location == "$[0]"
+        assert "at least 1 item" in failure.message
+
+    def test_a_key_that_is_not_a_string_is_at_its_object(self) -> None:
+        result = validate_element({"href": "#a", 1: "x"}, "link")
+        assert result.errors is not None
+        assert [e.location for e in result.errors] == ["$[0]"]
+
     def test_a_value_that_fails_three_members_is_one_entry(self) -> None:
         task = {"uuid": UUID, "type": "action", "title": "t", "timing": 5}
         result = validate_element(task, "task")
@@ -243,7 +288,7 @@ class TestGuardInputs:
         profile = {
             "profile": {
                 "uuid": UUID,
-                "metadata": METADATA,
+                "metadata": dict(METADATA),
                 "imports": [{"href": "https://example.com/c.json"}],
             }
         }

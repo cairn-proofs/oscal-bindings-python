@@ -95,11 +95,10 @@ new spec artifact" for the full procedure and the reviewer checks.
 
 ```mermaid
 flowchart TD
-    A["parse_oscal(data: str | bytes)"] --> A2["json.loads scan for a duplicate key (verdict kept)"]
-    A2 --> B["OscalDocument.model_validate_json(data)"]
+    A["parse_oscal(data: str | bytes)"] --> B["OscalDocument.model_validate_json(data)"]
     B -->|ValidationError| C["raise OscalParseError(.errors = entries with location)"]
     B -->|ValueError / bad UTF-8| D["raise OscalParseError('Invalid JSON: ...')"]
-    B -->|ok| B2{"scan verdict"}
+    B -->|ok| B2{"json.loads scan for a duplicate key"}
     B2 -->|duplicate key| D2["raise OscalParseError(no entries)"]
     B2 -->|ok| E["OscalDocument"]
     E --> F{"typed parser?"}

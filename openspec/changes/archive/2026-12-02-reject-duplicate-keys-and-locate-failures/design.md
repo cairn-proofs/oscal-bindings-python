@@ -59,24 +59,24 @@ binding and from the pinned artifact `0.10.0+oscal.1.2.3`.
 
 ## Decisions
 
-### D1: Check duplicate keys with `json.loads` before Pydantic validates, and use the result for an accepted document
+### D1: Check duplicate keys with `json.loads` after Pydantic accepts the document
 
 `parse_oscal` and `validate_oscal` call `json.loads(text, object_pairs_hook=...)`. The hook receives the decoded
 `(key, value)` pairs of one object. It raises when two keys are equal, and it returns `None` in other cases, so the scan
-does not build the dicts of the document. In `parse_oscal` the scan runs before `model_validate_json`, and the parser
-keeps its result. The parser uses the result only when Pydantic accepts the document. A hit then raises
-`OscalParseError("Invalid JSON: an object has two members with the same key")` with no entries. The message does not
-quote the key, so a large key cannot make the error hold a large part of the input. `validate_oscal` validates first,
-and returns `False` for a hit. The typed parsers, the file parsers, and `OscalDoc` call `parse_oscal`, so they inherit
-the check. The YAML parsers do not run the scan, because the YAML reader rejects a duplicate key itself, so the JSON
-text that it builds has none.
+does not build the dicts of the document. The scan runs after `model_validate_json`, and only when Pydantic accepts the
+document. A hit then raises `OscalParseError("Invalid JSON: an object has two members with the same key")` with no
+entries. The message does not quote the key, so a large key cannot make the error hold a large part of the input.
+`validate_oscal` returns `False` for a hit. The typed parsers, the file parsers, and `OscalDoc` call `parse_oscal`, so
+they inherit the check. The YAML parsers do not run the scan, because the YAML reader rejects a duplicate key itself, so
+the JSON text that it builds has none.
 
 1. A document with a duplicate key and a schema fault gets the schema entries and no duplicate-key error. The input is a
    parse error in both cases, and the contract requires nothing more. Pydantic validated the last member of the
    duplicate, so the entries describe the document that the last member leaves.
-2. A document over a JSON limit gets the limit error as before, because the scan result is not used for a rejected
-   document. A scan of a document that is nested far deeper than the limit can raise `RecursionError`. The scan catches
-   it and records a failure, and the failure is not used for a rejected document.
+2. A document over a JSON limit gets the limit error as before, and the scan never reads it. The scanner of `json`
+   recurses on the C stack once for each nesting level. Only the validation bounds the depth. A scan of hostile nesting
+   before the validation ended the process: with a raised recursion limit on Python 3.11, and in a thread with a small
+   stack on Python 3.12 and 3.13. A test parses such an input in a child process.
 3. The scan builds no number. It passes `parse_int`, `parse_float`, and `parse_constant` callables that return `None`.
    Without them, `json.loads` converts each integer with `int()`, which obeys `sys.set_int_max_str_digits`. Pydantic
    does not obey it, so a valid document would fail under a lower setting.
@@ -87,20 +87,21 @@ text that it builds has none.
 5. The scan decodes `bytes` as Latin-1, not UTF-8. The text then has one byte for each character. The catalog has
    non-ASCII characters, and a UTF-8 decode needs two bytes for each character of the whole text. The Latin-1 text is
    half the size, and the scan is faster. The result is the same for an accepted document, because each key of such a
-   document is a field alias, and each alias is ASCII. A key with another character belongs to a document that fails
-   the schema, and the parser does not use the result for it.
-6. The scan runs before the validation, so it frees its memory before the model exists. The peak is then the larger of
-   the two, which is the peak of the model. A scan after the validation adds the text of the scan to the model, and
-   measured +31 MB for the catalog.
-7. The cost is a second parse of each input, in C. Task 5.1 measures time and peak memory, for JSON and for YAML input,
-   with `scripts/bench_serialization.py` and `scripts/bench_memory.py` and records the numbers in `PERFORMANCE.md`.
-   Because the scan runs before the validation, a document that fails the schema pays for it too.
+   document is a field alias, and each alias is ASCII.
+6. The text of the scan is in memory with the model. For the catalog this adds 10.5 MB to the traced peak. The growth
+   of the resident set is the same as with a scan before the validation.
+7. The cost is a second parse of each accepted input, in C. A rejected input pays nothing. `PERFORMANCE.md` records
+   time and memory.
 
 Alternatives:
 
-1. Scan after validation, on UTF-8 text. This was the first design. Rejected after measurement. It added 31 MB to the
-   peak of the catalog, because the text of the scan and the model were in memory together.
-2. A tokenizer in Python that finds duplicates without building values. Rejected. It is slower than the scanner in C and
+1. Scan before the validation, and use the result only for an accepted document. This was the design until review. It
+   keeps the traced peak at the peak of the model, but it ends the process on hostile nesting (item 2). Rejected.
+2. Scan before the validation, behind a depth check made of C-level `bytes` operations. Rejected after measurement. It
+   added about 36 ms to a parse of the catalog and about 11 MB to the growth of the resident set.
+3. A scan after the validation on UTF-8 text. Rejected after measurement. It added 31 MB to the traced peak of the
+   catalog.
+4. A tokenizer in Python that finds duplicates without building values. Rejected. It is slower than the scanner in C and
    needs its own escape decoding.
 
 ### D2: Convert locations in one private module
@@ -110,15 +111,18 @@ validation, and returns one Normalized Path for each fault. The steps run in thi
 
 1. Remove the labels. A label is a string segment that is not a field alias of the generated models. Pydantic writes
    labels for the document wrapper, for each union member (a class name, `constrained-str`, `enum[<Enum>]`, or
-   `list[<Model>]`), and for other nodes. The last segment of an entry of the type `missing` or `extra_forbidden` is a
-   member name, so step 1 keeps it, also when it is not an alias.
-2. Give each fault one entry. Entries of one validation that have the same path after step 1 are one fault. Keep the
-   first, with its `type` and `msg`. Entries with different member names stay separate, so two missing members of one
-   object are two faults. Then, at a node where one union member gives an entry at the node itself (a `model_type` or `list_type`
-   entry) and another member gives entries below it, drop the entry at the node itself. The second member accepted the
-   shape of the value, so the first entry is not a fault of the value.
-3. For the types `missing` and `extra_forbidden`, remove the last segment. The failing node is the object that holds the
-   member.
+   `list[<Model>]`), and for other nodes. A member entry is an entry of the type `missing`, `extra_forbidden`, or
+   `invalid_key` (a key of an element that is not a string). Its last segment is a member name, so step 1 keeps it, also
+   when it is not an alias.
+2. Give each fault one entry. Entries of one validation that have the same path after step 1 are one fault, with one
+   exception: a member entry is a fault of the object, and another entry at the same path is a fault of the value of
+   that member, so the two stay apart. An object that holds the distinguishing properties of two branches gives both.
+   Of the entries of one fault, keep the first, with its `type` and `msg`, but let an entry of the content replace a
+   shape entry (`model_type` or `list_type`): the union member that gave it accepted the shape. Entries with different
+   member names stay separate, so two missing members of one object are two faults. Then, at a node where one union
+   member gives a shape entry at the node itself and another member gives entries below it, drop the shape entry. The
+   second member accepted the shape of the value, so the first entry is not a fault of the value.
+3. For a member entry, remove the last segment. The failing node is the object that holds the member.
 4. Join the segments: `$`, then `['name']` for a string and `[n]` for an integer. Escape a name as RFC 9535 states: `'`
    as `\'`, `\` as `\\`, and the control characters U+0008, U+000C, U+000A, U+000D, and U+0009 as `\b`, `\f`, `\n`,
    `\r`, and `\t`. Each other control character is `\u00xx` in lower case.
@@ -126,7 +130,8 @@ validation, and returns one Normalized Path for each fault. The steps run in thi
    index: the item 1 of a list element gives `$[0][1]`.
 
 The segments that come from Pydantic are field aliases, and no alias holds a `'`, a `\`, or a control character.
-The YAML layer puts keys of the input in a path, so step 4 escapes names.
+The YAML layer puts keys of the input in a path, so step 4 escapes names. The conversion caches the text of a segment
+for field aliases only, so no cache keeps a part of a rejected input.
 
 Alternatives:
 
@@ -146,7 +151,9 @@ Verification:
 3. Guard inputs that the corpus does not hold: an open-enum fault (`algorithm: 123`), a list-form
    `mapping-collection-mappings` element, a value that fails three union members (a task `timing` of 5), and an unknown
    member whose name is a class name (`Metadata`). Each guard gives one entry at the location of the value, or of the
-   object that holds the unknown member.
+   object that holds the unknown member. More guards cover the merge rules of step 2 and 3: a group whose `controls`
+   and `groups` are both a number keeps the unknown-member entries and the value entries, an empty list element reports
+   its length, and a key that is not a string is located at its object.
 
 ### D3: Build the entry in the parsers, after the branch selection
 
@@ -181,16 +188,16 @@ purpose of `loc`.
 
 ## Risks / Trade-offs
 
-1. [A second parse of each input] → The scanner is in C and returns no objects. The scan runs before the validation and
-   decodes `bytes` as Latin-1, so it adds no memory to the peak. Task 5.1 measures time and memory and records them.
+1. [A second parse of each accepted input] → The scanner is in C and returns no objects. The scan decodes `bytes` as Latin-1,
+   which limits the memory that it holds beside the model. Task 5.1 measures time and memory and records them.
 2. [A caller reads `loc`, `url`, or `path`] → The change is marked **BREAKING**. The README, `docs/errors.md`, and the
    release notes name the new field.
 3. [A new schema adds a field alias that equals a label, or breaks the escape rule] → The tests of D2 fail at the pin
    move.
 4. [A Pydantic release writes a label that D2 does not remove, or changes the entries of a union] → The corpus test and
    the guard inputs of D2 fail. The lock pins the version in CI.
-5. [Step 2 of D2 drops an entry that is a fault] → The rule drops only entries with the same path, and the shape entry
-   of a member that another member contradicts. The guard inputs of D2 check both.
+5. [Step 2 of D2 drops an entry that is a fault] → The rule merges only entries of one kind at one path, and drops the
+   shape entry of a member that another member contradicts. The guard inputs of D2 check both.
 
 ## Migration Plan
 

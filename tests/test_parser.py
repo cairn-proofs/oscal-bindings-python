@@ -5,6 +5,8 @@ import gc
 import json
 import os
 import pickle  # nosec B403 - the test pickles its own error entries
+import subprocess  # nosec B404 - the test runs this interpreter on its own script
+import sys
 import tempfile
 import tracemalloc
 import types
@@ -31,7 +33,7 @@ from oscal_bindings.parser import (
     serialize_oscal,
     validate_oscal,
 )
-from oscal_bindings.v1 import _branches, models
+from oscal_bindings.v1 import _branches, models, parser
 from oscal_bindings.v1._branches import branch_properties, select_branch_errors
 from oscal_bindings.v1.extensions.yaml_io import DEPTH_LIMIT
 from oscal_bindings.v1.parser import (
@@ -1262,8 +1264,6 @@ class TestDuplicateKeys:
     def test_a_lowered_integer_digit_setting_does_not_reject_a_valid_document(
         self,
     ) -> None:
-        import sys
-
         text = _component("9" * 1000)
         old = sys.get_int_max_str_digits()
         sys.set_int_max_str_digits(640)
@@ -1285,8 +1285,62 @@ class TestDuplicateKeys:
         assert validate_oscal(_TITLE_TWICE.encode()) is False
 
 
+# The scanner of `json` recurses on the C stack. With a raised recursion limit
+# (Python 3.11) or in a thread with a small stack (3.12 and 3.13), a scan of
+# this input ends the process.
+_HOSTILE_NESTING = """
+import sys, threading
+from oscal_bindings import OscalParseError, parse_oscal, validate_oscal
+
+def run():
+    data = "[" * 100_000
+    try:
+        parse_oscal(data)
+    except OscalParseError as error:
+        print(error.limit, validate_oscal(data))
+
+sys.setrecursionlimit(10_000_000)
+threading.stack_size(512 * 1024)
+thread = threading.Thread(target=run)
+thread.start()
+thread.join()
+"""
+
+
+class TestDuplicateKeyScanOrder:
+    """The scan reads only a document that validation accepted (design D1)."""
+
+    @pytest.mark.parametrize(
+        "text",
+        ["[" * (JSON_DEPTH_LIMIT + 2), "{", '{"catalog": {"uuid": 1, "uuid": 2}}'],
+        ids=["too-deep", "not-json", "schema-fault"],
+    )
+    def test_a_rejected_document_is_not_scanned(
+        self, monkeypatch: pytest.MonkeyPatch, text: str
+    ) -> None:
+        def scan(_data: str | bytes) -> None:
+            pytest.fail("the scan read a rejected document")
+
+        monkeypatch.setattr(parser, "_duplicate_key_failure", scan)
+        with pytest.raises(OscalParseError):
+            parse_oscal(text)
+        assert validate_oscal(text) is False
+
+    def test_hostile_nesting_does_not_end_the_process(self) -> None:
+        result = subprocess.run(  # noqa: S603  # nosec B603 - a constant script
+            [sys.executable, "-c", _HOSTILE_NESTING],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert (result.returncode, result.stdout) == (0, "json_depth False\n"), (
+            result.stderr
+        )
+
+
 class TestDuplicateKeyScanText:
-    """The scan reads bytes as Latin-1 and runs before the validation."""
+    """The scan reads bytes as Latin-1."""
 
     TEXT = "caf\u00e9 \u20ac \U0001f600"
 
@@ -1310,6 +1364,12 @@ class TestDuplicateKeyScanText:
         data = self._catalog(json.dumps(self.TEXT, ensure_ascii=False), f', {key}: "x"')
         assert str(_duplicate_error(parse_oscal, data.decode())) == DUPLICATE_KEY_MSG
         with pytest.raises(OscalParseError, match="same key"):
+            parse_oscal(data)
+        assert validate_oscal(data) is False
+
+    @pytest.mark.parametrize("data", [None, 5, memoryview(b"{}")])
+    def test_an_input_that_is_no_text_is_a_parse_error(self, data: Any) -> None:
+        with pytest.raises(OscalParseError):
             parse_oscal(data)
         assert validate_oscal(data) is False
 

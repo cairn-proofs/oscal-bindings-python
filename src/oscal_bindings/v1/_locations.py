@@ -19,7 +19,8 @@ from pydantic import BaseModel
 from oscal_bindings.v1 import models as _models
 
 #: The entry types whose last location segment is a member name, not a node.
-_MEMBER_TYPES = frozenset({"missing", "extra_forbidden"})
+#: ``invalid_key`` is a key that is not a string, in an element only.
+_MEMBER_TYPES = frozenset({"missing", "extra_forbidden", "invalid_key"})
 
 #: The entry types that state the shape of a value, not a fault of its content.
 _SHAPE_TYPES = frozenset({"model_type", "list_type"})
@@ -64,16 +65,29 @@ def _escape(name: str) -> str:
     return "".join(out)
 
 
-@functools.lru_cache(maxsize=4096)
 def _segment(name: str) -> str:
-    """Return ``['name']`` for a member name. Field aliases repeat, so cache it."""
+    """Return ``['name']`` for a member name."""
     return f"['{_escape(name)}']"
+
+
+@functools.cache
+def _alias_segments() -> dict[str, str]:
+    """Map each field alias to its segment. Field aliases repeat, so build once.
+
+    A name that only the input holds is never added, so no cache keeps a part
+    of the input.
+    """
+    return {alias: _segment(alias) for alias in field_aliases()}
 
 
 def normalized_path(segments: tuple[str | int, ...], root: str = "$") -> str:
     """Join ``segments`` after ``root``: ``['name']`` or ``[n]`` for each."""
+    known = _alias_segments()
     return root + "".join(
-        [f"[{part}]" if part.__class__ is int else _segment(part) for part in segments]  # type: ignore[arg-type]
+        [
+            f"[{part}]" if part.__class__ is int else known.get(part) or _segment(part)  # type: ignore[arg-type]
+            for part in segments
+        ]
     )
 
 
@@ -89,16 +103,47 @@ def _strip_labels(entry: dict[str, Any]) -> tuple[str | int, ...]:
     return tuple([p for p in loc if p.__class__ is int or p in aliases])
 
 
+def _merge(
+    group: dict[tuple[str | int, ...], dict[str, Any]],
+    others: dict[tuple[str | int, ...], dict[str, Any]],
+    path: tuple[str | int, ...],
+    entry: dict[str, Any],
+) -> None:
+    """Add ``entry`` at a ``path`` that ``group`` already holds.
+
+    A member entry (missing, unknown) is a fault of the object, and an entry of
+    the value at the same path is a fault of the value, so the two stay apart
+    (PRS-022): ``others`` holds the second kind. Of the entries of one fault the
+    first one wins, but an entry of the content replaces a shape entry, because
+    the union member that gave it accepted the shape.
+    """
+    kept = group[path]
+    if (kept["type"] in _MEMBER_TYPES) is not (entry["type"] in _MEMBER_TYPES):
+        group = others
+        kept = group.setdefault(path, entry)
+    if kept["type"] in _SHAPE_TYPES and entry["type"] not in _SHAPE_TYPES:
+        group[path] = entry
+
+
 def _faults(entries: list[Any]) -> list[tuple[tuple[str | int, ...], dict[str, Any]]]:
     """Steps 1 to 3 of design D2: ``(node path, entry)`` for each fault."""
-    # One entry for each path after step 1 (the first one wins).
+    # One entry for each path after step 1, and a second one in ``others`` at a
+    # path that has a member entry and a value entry. See `_merge`.
     faults: dict[tuple[str | int, ...], dict[str, Any]] = {}
+    others: dict[tuple[str | int, ...], dict[str, Any]] = {}
     for entry in entries:
-        faults.setdefault(_strip_labels(entry), entry)
+        path = _strip_labels(entry)
+        if faults.setdefault(path, entry) is not entry:
+            _merge(faults, others, path, entry)
     # A member that accepted the shape of the value makes the shape entry of
     # another member no fault of the value. Look for it only when a shape
     # entry exists.
-    shapes = {path for path, e in faults.items() if e["type"] in _SHAPE_TYPES}
+    shapes = {
+        path
+        for group in (faults, others)
+        for path, e in group.items()
+        if e["type"] in _SHAPE_TYPES
+    }
     contradicted: set[tuple[str | int, ...]] = set()
     if shapes:
         for path in faults:
@@ -106,12 +151,13 @@ def _faults(entries: list[Any]) -> list[tuple[tuple[str | int, ...], dict[str, A
                 path[:n] for n in range(len(path)) if path[:n] in shapes
             )
     located = []
-    for path, entry in faults.items():
-        if path in contradicted and entry["type"] in _SHAPE_TYPES:
-            continue
-        # Step 3: the failing node holds the member of such an entry.
-        node = path[:-1] if entry["type"] in _MEMBER_TYPES else path
-        located.append((node, entry))
+    for path, first in faults.items():
+        for entry in (first, others[path]) if others and path in others else (first,):
+            if path in contradicted and entry["type"] in _SHAPE_TYPES:
+                continue
+            # Step 3: the failing node holds the member of such an entry.
+            node = path[:-1] if entry["type"] in _MEMBER_TYPES else path
+            located.append((node, entry))
     return located
 
 
@@ -121,8 +167,9 @@ def locate_faults(
     """Return one ``(location, entry)`` pair for each fault of one validation.
 
     ``entries`` are the Pydantic entries of one validation, in order. Each pair
-    keeps the first entry of its fault, and ``location`` is the Normalized Path
-    of the failing node under ``root``.
+    keeps one entry of its fault (the first one, or the first that does not
+    state a shape), and ``location`` is the Normalized Path of the failing node
+    under ``root``.
     """
     return [(normalized_path(node, root), entry) for node, entry in _faults(entries)]
 
