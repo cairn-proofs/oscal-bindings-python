@@ -1,10 +1,16 @@
-"""Scenarios of the pinned spec artifact that do not apply to this binding.
+"""Scenarios of the pinned spec artifact that no test of this binding cites.
 
 Each entry maps a scenario identifier to the reason. ``tests/test_spec_coverage.py``
 fails when a listed scenario is also cited by a test or a corpus case, or when
 an identifier is not a scenario of the pinned artifact (a retired scenario, for
-example). A scenario that applies to this binding gets a test with
-``@pytest.mark.spec("<id>")`` instead of an entry here.
+example). A scenario that applies to this binding and that the binding meets
+gets a test with ``@pytest.mark.spec("<id>")`` instead of an entry here.
+
+An entry has one of two kinds. A scenario that does not apply says why in a
+specific statement, for example that it describes a process of the contract
+store. A known gap starts its reason with ``KNOWN GAP`` and names the issue that
+implements the behavior. That issue removes the entry and cites the scenario
+with a test or a corpus case in the same pull request.
 
 The sections follow the capabilities of the artifact, so that a change to one
 capability touches one section.
@@ -15,6 +21,111 @@ from __future__ import annotations
 NOT_APPLICABLE: dict[str, str] = {
     # -- backmatter-builders ------------------------------------------------------
     # -- binding-surface ----------------------------------------------------------
+    "SRF-008.01": (
+        "The scenario checks a process of the contract store: the store puts "
+        "docs/sticker.md in the spec artifact. The binding does not build the "
+        "artifact."
+    ),
+    "SRF-008.02": (
+        "The scenario checks a process of the contract store: docs/sticker.md of "
+        "the store holds both badges. The binding reads no such file; the README "
+        "of the binding holds its own version badge."
+    ),
+    "SRF-011.01": (
+        "The scenario checks a process of the contract store: the store puts "
+        "templates/binding/ in the spec artifact. The binding does not build the "
+        "artifact."
+    ),
+    "SRF-011.02": (
+        "The scenario checks a process of the contract store: a stale generated "
+        "binding checker fails the checks of the store. The binding does not run "
+        "the store checks."
+    ),
+    "SRF-011.05": (
+        "The scenario checks a process of the contract store: the store checks "
+        "fail when its agent guide template cites an unknown store identifier. "
+        "The binding does not check the template."
+    ),
+    "SRF-014.01": (
+        "The scenario checks a process of the contract store: a changed store "
+        "config fails the store checks until the template follows. The binding "
+        "does not run the store checks."
+    ),
+    "SRF-014.02": (
+        "The scenario checks a process of the contract store: a stale replacement "
+        "sentence of the template fails the store checks. The binding does not "
+        "run the store checks."
+    ),
+    "SRF-014.03": (
+        "The scenario checks a process of the contract store: the store writes "
+        "the template config so that it names the binding checker. The binding "
+        "does not generate the template."
+    ),
+    "SRF-009.03": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no test shows "
+        "that the workflow of the status badge runs the corpus, and the README of "
+        "the binding shows no status badge."
+    ),
+    "SRF-009.04": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so the sticker "
+        "conditions are not checked as a whole yet, and no test shows that a "
+        "listed expected failure keeps the binding eligible."
+    ),
+    "SRF-010.01": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "rejects a binding-local requirement that uses a store prefix."
+    ),
+    "SRF-010.02": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "accepts a binding-local requirement with a prefix of the binding."
+    ),
+    "SRF-011.03": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so the binding "
+        "holds no copy of the binding checker, so no test runs it without "
+        "installed packages."
+    ),
+    "SRF-011.04": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so the binding "
+        "holds no copy of the pre-commit hook, so no test shows that a changed "
+        "archive hash fails the hook."
+    ),
+    "SRF-012.01": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "fails a prefix of the store in the ledger of the binding."
+    ),
+    "SRF-012.02": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "resolves the citation of a store identifier in a binding spec."
+    ),
+    "SRF-012.03": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "fails the citation of an unknown store identifier in a binding spec."
+    ),
+    "SRF-012.04": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "applies the identifier rule of the store to the specs of the binding."
+    ),
+    "SRF-013.01": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "fails a record entry that mixes a contract identifier with a "
+        "binding-local identifier."
+    ),
+    "SRF-013.02": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "fails a record entry that cites a retired contract identifier."
+    ),
+    "SRF-013.03": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "fails a record entry that cites an unknown binding-local identifier."
+    ),
+    "SRF-013.04": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "names an operation that two record entries hold."
+    ),
+    "SRF-013.05": (
+        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
+        "reports a valid record as passing."
+    ),
     "SRF-002.01": (
         "A rule that classifies an example operation: this binding exposes "
         "no asynchronous or other adaptation function, and its traceability "
@@ -36,6 +147,154 @@ NOT_APPLICABLE: dict[str, str] = {
         "The store's own checks fail on a stale requirement index; the "
         "binding does not generate or check the index, it only reads the "
         "pinned one."
+    ),
+    # -- constraint-validation ----------------------------------------------------
+    "CNS-001.01": (
+        "The scenario checks a process of the contract store: the store checks "
+        "the digests of its vendored metaschema modules. The binding vendors no "
+        "module."
+    ),
+    "CNS-001.02": (
+        "The scenario checks a process of the contract store: the spec artifact "
+        "holds metaschema/1.2.3/. The binding does not build the artifact."
+    ),
+    "CNS-002.01": (
+        "The scenario checks a process of the contract store: the store "
+        "classifies a constraint whose target selects nothing as defective. The "
+        "binding reads the manifest, which holds no defective constraint."
+    ),
+    "CNS-002.02": (
+        "The scenario checks a process of the contract store: the store "
+        "classifies a has-cardinality constraint with an excluded target as "
+        "defective. The binding reads the manifest, which holds no defective "
+        "constraint."
+    ),
+    "CNS-002.03": (
+        "The scenario checks a process of the contract store: the store "
+        "classifies a has-cardinality constraint that no document meets as "
+        "defective. The binding reads the manifest, which holds no defective "
+        "constraint."
+    ),
+    "CNS-003.01": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that each item of its exclusion list names a vendored constraint. The "
+        "binding keeps no exclusion list."
+    ),
+    "CNS-003.02": (
+        "The scenario checks a process of the contract store: each item of the "
+        "exclusion list of the store holds an issue URL. The binding keeps no "
+        "exclusion list."
+    ),
+    "CNS-004.01": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that the manifest is the result of its generation. The binding does not "
+        "generate the manifest."
+    ),
+    "CNS-004.02": (
+        "The scenario checks a process of the contract store: the store checks "
+        "the manifest against its JSON Schema. The binding does not generate the "
+        "manifest."
+    ),
+    "CNS-005.01": (
+        "The scenario checks a process of the contract store: the store leaves a "
+        "WARNING constraint out of the manifest when it generates the manifest. "
+        "The binding does not generate the manifest."
+    ),
+    "CNS-005.02": (
+        "The scenario checks a process of the contract store: the store leaves an "
+        "excluded constraint out of the manifest when it generates the manifest. "
+        "The binding does not generate the manifest."
+    ),
+    "CNS-019.01": (
+        "The scenario checks a process of the contract store: the store checks "
+        "the queries of an entry against a reference evaluator. The binding holds "
+        "no reference evaluator."
+    ),
+    "CNS-020.01": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that each reportable entry has a corpus case. The binding does not build "
+        "the corpus."
+    ),
+    "CNS-020.02": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that no valid corpus document fails an entry. The binding does not build "
+        "the corpus."
+    ),
+    "CNS-020.03": (
+        "The scenario checks a process of the contract store: the store checks "
+        "the locations of the corpus cases against its reference evaluator. The "
+        "binding does not build the corpus."
+    ),
+    "CNS-021.01": (
+        "The scenario checks a process of the contract store: the store decides "
+        "which entries are reportable when it builds the corpus. The binding does "
+        "not build the corpus."
+    ),
+    "CNS-021.02": (
+        "The scenario checks a process of the contract store: the store decides "
+        "which entries are reportable when it builds the corpus. The binding does "
+        "not build the corpus."
+    ),
+    "CNS-022.01": (
+        "The scenario checks a process of the contract store: the store compares "
+        "the failures of the manifest with its reference evaluator. The binding "
+        "holds no reference evaluator."
+    ),
+    "CNS-006.01": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that two queries of one entry that select the same node "
+        "give that node once."
+    ),
+    "CNS-007.01": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that the target queries select only the nodes of the same "
+        "document."
+    ),
+    "CNS-007.02": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that the element context queries of a type select the "
+        "context nodes of its entries."
+    ),
+    "CNS-008.01": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that an open entry lists a value that a closed entry of "
+        "the same node does not list."
+    ),
+    "CNS-012.01": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that a part with no key field value has no key."
+    ),
+    "CNS-012.02": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that a key field with a prefix drops the prefix from the "
+        "value."
+    ),
+    "CNS-014.02": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that the index of a union of nodes of two documents is "
+        "partial."
+    ),
+    "CNS-015.02": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that a reference into a leveraged system gives no failure."
+    ),
+    "CNS-023.01": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that the element context queries of an item type apply to "
+        "each item of a list."
+    ),
+    "CNS-026.02": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows the order of two locations that differ at a name segment."
+    ),
+    "CNS-026.03": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows the order of two locations with names outside the Basic "
+        "Multilingual Plane."
+    ),
+    "CNS-026.04": (
+        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
+        "no test shows that a location that is a prefix of another comes first."
     ),
     # -- document-facade ----------------------------------------------------------
     # -- document-parsing ---------------------------------------------------------
@@ -233,6 +492,46 @@ NOT_APPLICABLE: dict[str, str] = {
     "VER-006.03": (
         "The scenario describes a check of how the store lists known "
         "implementations; the binding does not hold or check store content."
+    ),
+    "VER-003.06": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its VERSION file has no pre-release label. The binding has no "
+        "VERSION file for the spec artifact."
+    ),
+    "VER-008.01": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its next version is the latest release or one step above it. The "
+        "binding does not version the spec artifact."
+    ),
+    "VER-008.02": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its next version is the latest release or one step above it. The "
+        "binding does not version the spec artifact."
+    ),
+    "VER-008.03": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its next version is the latest release or one step above it. The "
+        "binding does not version the spec artifact."
+    ),
+    "VER-008.04": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its next version is the latest release or one step above it. The "
+        "binding does not version the spec artifact."
+    ),
+    "VER-008.05": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its next version is the latest release or one step above it. The "
+        "binding does not version the spec artifact."
+    ),
+    "VER-008.06": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its next version is the latest release or one step above it. The "
+        "binding does not version the spec artifact."
+    ),
+    "VER-008.07": (
+        "The scenario checks a process of the contract store: the store checks "
+        "that its next version is the latest release or one step above it. The "
+        "binding does not version the spec artifact."
     ),
     # -- serialization ------------------------------------------------------------
     # -- yaml-documents -----------------------------------------------------------
