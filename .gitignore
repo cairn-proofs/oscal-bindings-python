@@ -28,6 +28,7 @@ __pycache__/
 /.kiro/settings/
 /.kiro/specs/**/tasks.meta.json
 .agents/reviews/
+.agents/tasks
 private/
 .DS_Store
 tmp
