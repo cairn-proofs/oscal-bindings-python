@@ -126,7 +126,7 @@ Every type name comes from the naming manifest, `names.json`, of the pinned spec
 rule for a manifest type. `hatch run generate` runs three steps:
 
 1. `scripts/hoist_names.py` writes `build/codegen/oscal_complete_schema.json` (git-ignored).
-   1. It fetches the spec artifact that `scripts/spec_artifact.py` pins (`0.8.0+oscal.1.2.3`, by sha256) through
+   1. It fetches the spec artifact that `scripts/spec_artifact.py` pins (`0.10.0+oscal.1.2.3`, by sha256) through
       `scripts/pinned_archive.py`.
    2. `scripts/manifest.py` validates `names.json`: the format version first (NAM-022), then its JSON Schema from the
       same artifact (with `jsonschema-rs`), the OSCAL release, the sha256 of the artifact schema, unique names, and pointers that resolve.
@@ -329,13 +329,14 @@ tests/
   test_closed_enums.py     # Closed-enum acceptance and rejection
   test_conformance.py      # Runs every case of the pinned conformance corpus
   support/scripts.py       # load_script: loads a module from scripts/ in the test process
-  support/expected_failures.py # Corpus cases this binding is known to fail (case id -> issue)
+  support/expected_failures.py # Rules for the corpus cases this binding is known to fail (each with its issue)
 ```
 
-Expected conformance failures belong to this binding, not the spec store. `test_conformance.py` runs each case listed
-in `tests/support/expected_failures.py` as a strict xfail and ignores any `known-defects` field in the corpus. When a
-fix makes a listed case pass, the run fails until you delete its entry. An entry whose case id isn't in the pinned
-corpus also fails the run.
+Expected conformance failures belong to this binding, not the spec store. `tests/support/expected_failures.py` holds
+rules that read the fields of the corpus cases, each with its issue URL. `test_conformance.py` runs each case that a
+rule selects as a strict xfail, in `test_case` or in `test_case_detail`, and ignores any `known-defects` field in the
+corpus. When a fix makes a selected case pass, the run fails until you delete the rule, not a case entry. A literal
+case id that isn't in the pinned corpus also fails the run.
 
 ## Adding an extension
 
