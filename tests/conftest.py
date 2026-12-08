@@ -11,7 +11,10 @@ workers through the on-disk cache). Every fixture that feeds
 hard failure, never a skip (Req 5.4).
 """
 
+from __future__ import annotations
+
 import os
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import HealthCheck, settings
@@ -22,6 +25,15 @@ from support.corpus import (
     load_corpus_docs,
     load_local_corpus_docs,
 )
+from support.corpus_resolver import (
+    CASE_PROPERTY,
+    corpus_case_id,
+    outcome_of,
+    write_results_in_controller,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 # --- Hypothesis profiles -----------------------------------------------------
 
@@ -89,3 +101,40 @@ def non_ap_ar_docs(all_corpus_docs: list[CorpusDoc]) -> list[CorpusDoc]:
     docs = [d for d in all_corpus_docs if d.root_key not in AP_AR_KEYS]
     assert docs, "no non-AP/AR documents in corpus"
     return docs
+
+
+# --- Corpus result file ------------------------------------------------------
+# The conformance runner writes the ids of the failed cases and of the strict
+# expected failures when OSCAL_CORPUS_RESULTS names a file (design D10).
+# Each worker adds the case id to its reports, and the controller writes the file.
+_CORPUS_OUTCOMES: list[tuple[str, str]] = []
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item,
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """Add the corpus case id to the report of each test with a corpus case."""
+    report = yield
+    case_id = corpus_case_id(item)
+    if case_id is not None:
+        report.user_properties.append((CASE_PROPERTY, case_id))
+    return report
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Record the outcome of each corpus case test.
+
+    The call phase always counts. A setup or teardown phase counts when it did not
+    pass: a skip mark ends in the setup phase, and a fixture error fails the case.
+    """
+    case_id = dict(report.user_properties).get(CASE_PROPERTY)
+    if case_id is None:
+        return
+    if report.when == "call" or not report.passed:
+        _CORPUS_OUTCOMES.append((case_id, outcome_of(report)))
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Write the corpus result file in the controller process only."""
+    write_results_in_controller(session.config, _CORPUS_OUTCOMES)

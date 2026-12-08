@@ -1148,6 +1148,29 @@ class TestSelectedBranchErrors:
             branch_properties.cache_clear()
 
 
+def _catalog_with_group(group: dict[str, Any]) -> dict[str, Any]:
+    data = json.loads(MINIMAL_CATALOG)
+    data["catalog"]["groups"] = [group]
+    return data
+
+
+class TestObjectWithoutDistinguishingProperty:
+    """PRS-024: a group with neither `groups` nor `controls` conforms to each branch."""
+
+    @pytest.mark.spec("PRS-024.01")
+    def test_prs_024_a_group_with_a_title_only_parses_without_a_failure(self) -> None:
+        group = {"id": "g1", "title": "Group with a title only"}
+        document = parse_oscal(json.dumps(_catalog_with_group(group)))
+        assert isinstance(document.root, models.CatalogDocument)
+
+        # A fault outside the group is the only failure, and no branch is selected.
+        data = _catalog_with_group(group)
+        del data["catalog"]["metadata"]["title"]
+        (entry,) = _schema_error(json.dumps(data)).errors
+        assert entry["location"] == "$['catalog']['metadata']"
+        assert entry["type"] == "missing"
+
+
 class TestValidateElementSelectedBranch:
     """PRS-014 applies to validate_element, an operation of the parse family."""
 

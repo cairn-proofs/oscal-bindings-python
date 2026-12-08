@@ -5,9 +5,8 @@ operation in `oscal_bindings.v1.__all__`, excluding generated model types, which
 ``binding-surface`` SRF-001.03 exempts. Each entry cites the contract
 requirement(s) that define the operation (SRF-003), and each cited identifier
 must resolve in ``openspec/requirements.json`` of the pinned spec artifact
-(SRF-004). The record conforms to the store's JSON Schema (SRF-007), which
-forbids an entry that mixes a contract identifier with a binding-local
-identifier (SRF-007.01).
+(SRF-004). The JSON Schema of the store forbids an entry that mixes a contract
+identifier with a binding-local identifier.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ from pathlib import Path
 
 import jsonschema_rs
 import pytest
+from support.expected_failures import RECORD_ISSUE
 from support.spec_artifact import ensure_spec_artifact
 
 from oscal_bindings import v1
@@ -44,7 +44,7 @@ def _public_operations() -> set[str]:
 
     A generated model type (and ``DocumentId``, a generated scalar alias) is
     exempt under SRF-001.03: it comes from ``v1.models`` and is governed by the
-    model-derivation capability and the naming manifest, not by SRF-003.
+    generated-models capability and the naming manifest, not by SRF-003.
     """
     ops: set[str] = set()
     for name in v1.__all__:
@@ -55,8 +55,13 @@ def _public_operations() -> set[str]:
     return ops
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=f"the record is at format 1 and the schema needs format 2: {RECORD_ISSUE}",
+)
 def test_record_conforms_to_store_schema() -> None:
-    """SRF-007: the record validates against the store's JSON Schema."""
+    """The record validates against the JSON Schema of the store."""
     schema = json.loads(
         (_artifact_openspec() / "traceability.schema.json").read_text("utf-8")
     )
@@ -176,25 +181,59 @@ def test_detects_an_unresolvable_identifier() -> None:
     assert _unresolved_identifiers(record) == ["MDL-004"]
 
 
+@pytest.mark.spec("SRF-004.03")
+def test_detects_a_requirement_that_the_contract_store_implements() -> None:
+    """A requirement of the contract store has no index entry (SRF-004.03)."""
+    assert "STO-053" not in _index_ids()
+    record = _load_record()
+    record["operations"][0]["requirements"].append("STO-053")
+    assert _unresolved_identifiers(record) == ["STO-053"]
+
+
+# A valid record of format 2, without an operation. The entry under test is the only
+# fault of a record that a test builds from it.
+_SHELL: dict = {
+    "format": 2,
+    "pin": {
+        "archive": "oscal-bindings-specs-0.0.0+oscal.1.2.3.tar.gz",
+        "sha256": "0" * 64,
+    },
+    "operations": [],
+    "requirements": {},
+    "badge": "0.0.0+oscal.1.2.3 | 0% implemented",
+}
+
+
+def _store_validator() -> jsonschema_rs.Validator:
+    schema = json.loads(
+        (_artifact_openspec() / "traceability.schema.json").read_text("utf-8")
+    )
+    return jsonschema_rs.validator_for(schema)
+
+
+def test_the_shell_of_a_record_is_valid() -> None:
+    """The shell of ``test_schema_rejects_malformed_entries`` is valid alone."""
+    validator = _store_validator()
+    assert validator.is_valid(_SHELL)
+    assert validator.is_valid(
+        {**_SHELL, "operations": [{"name": "x", "requirements": ["PRS-001"]}]}
+    )
+    assert validator.is_valid(
+        {**_SHELL, "operations": [{"name": "x", "binding-local": "YRL-001"}]}
+    )
+
+
 @pytest.mark.parametrize(
     "entry",
     [
-        pytest.param(
-            {"name": "x", "requirements": ["PRS-001"], "binding-local": "YRL-001"},
-            marks=pytest.mark.spec("SRF-007.01"),
-        ),
-        pytest.param(
-            {"name": "x", "requirements": ["PRS-001.01"]},
-            marks=pytest.mark.spec("SRF-007.02"),
-        ),
+        {"name": "x", "requirements": ["PRS-001"], "binding-local": "YRL-001"},
+        {"name": "x", "requirements": ["PRS-001.01"]},
         {"name": "x"},
     ],
 )
 def test_schema_rejects_malformed_entries(entry: dict) -> None:
-    """SRF-007: mixed id kinds, a scenario id, and a missing id are all invalid."""
-    schema = json.loads(
-        (_artifact_openspec() / "traceability.schema.json").read_text("utf-8")
-    )
-    validator = jsonschema_rs.validator_for(schema)
-    bad = {"format": 1, "operations": [entry]}
+    """Mixed id kinds, a scenario id, and a missing id are all invalid."""
+    validator = _store_validator()
+    assert validator.is_valid(_SHELL)
+    bad = {**_SHELL, "operations": [entry]}
     assert not validator.is_valid(bad)

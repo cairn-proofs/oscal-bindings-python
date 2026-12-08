@@ -1,8 +1,8 @@
 """The scenarios of the pinned spec artifact, and who cites them (issue #49).
 
 The artifact holds the main specs under ``openspec/specs/<capability>/spec.md``.
-Each scenario has a heading of the form ``#### Scenario: MDL-021.03 <title>``.
-A local test cites a scenario with ``@pytest.mark.spec("MDL-021.03")``, and a
+Each scenario has a heading of the form ``#### Scenario: PRS-024.01 <title>``.
+A local test cites a scenario with ``@pytest.mark.spec("PRS-024.01")``, and a
 test can cite more than one. A corpus case cites a scenario in its
 ``requirements`` list. ``tests/support/spec_not_applicable.py`` records the
 scenarios that do not apply to this binding, each with a reason.
@@ -20,12 +20,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from support.corpus_resolver import yaml_mismatch
 from support.spec_artifact import corpus_root, ensure_spec_artifact
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
-#: A scenario identifier, such as ``MDL-021.03``.
+#: A scenario identifier, such as ``PRS-024.01``.
 SCENARIO_ID = re.compile(r"[A-Z]{3}-\d{3}\.\d{2}")
 _SCENARIO_TOKEN = re.compile(r"\b[A-Z]{3}-\d{3}\.\d{2}\b")
 _HEADING = re.compile(r"^#### Scenario: (\S+) (.*)$", re.MULTILINE)
@@ -52,7 +53,7 @@ class Scenario:
 
     @property
     def requirement(self) -> str:
-        """The requirement identifier, such as ``MDL-021``."""
+        """The requirement identifier, such as ``PRS-024``."""
         return self.id.split(".", 1)[0]
 
 
@@ -68,16 +69,20 @@ def artifact_scenarios() -> dict[str, Scenario]:
     return found
 
 
-def corpus_citations() -> dict[str, list[str]]:
+def corpus_citations(corpus: Path | None = None) -> dict[str, list[str]]:
     """Return the corpus cases that cite each scenario, by scenario identifier.
 
     A case cites a requirement or a scenario in ``requirements``. Only a
     scenario identifier counts here: a requirement does not say which of its
-    scenarios the case runs.
+    scenarios the case runs. A case that the runner skips for its ``yaml`` field
+    does not count, because the binding never runs it (``yaml_mismatch``).
     """
-    cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
+    root = corpus_root() if corpus is None else corpus
+    cases = json.loads((root / "cases.json").read_text("utf-8"))["cases"]
     cited: dict[str, list[str]] = {}
     for case in cases:
+        if yaml_mismatch(case):
+            continue
         for ref in case.get("requirements", []):
             if SCENARIO_ID.fullmatch(ref):
                 cited.setdefault(ref, []).append(case["id"])

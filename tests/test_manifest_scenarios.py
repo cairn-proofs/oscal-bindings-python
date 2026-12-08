@@ -1,4 +1,4 @@
-"""Scenarios of the naming-manifest capability about the released manifest.
+"""Checks of the released manifest of the pinned spec artifact.
 
 ``tests/test_manifest.py`` checks the validation of a changed manifest. These
 tests check what the released ``names.json`` of the pinned spec artifact holds
@@ -45,13 +45,11 @@ def _owners(site: str) -> list[str]:
     return [t["name"] for t in MANIFEST["types"] if site in t["sites"]]
 
 
-@pytest.mark.spec("NAM-001.01")
 def test_definition_is_identified_by_its_definition_pointer() -> None:
     assert ENTRIES["Hash"]["sites"] == [f"{DEF}metadata:hash"]
     assert manifest_mod.resolve_pointer(SCHEMA, f"{DEF}metadata:hash") is not None
 
 
-@pytest.mark.spec("NAM-009.01")
 def test_merged_type_holds_the_place_of_each_parties_branch() -> None:
     entry = ENTRIES["MetadataPartyExternalId"]
     base = f"{DEF}metadata:metadata/properties/parties/items/anyOf"
@@ -65,7 +63,6 @@ def test_merged_type_holds_the_place_of_each_parties_branch() -> None:
         assert _owners(site) == ["MetadataPartyExternalId"]
 
 
-@pytest.mark.spec("NAM-009.03")
 def test_scalar_definition_with_an_enum_has_an_entry() -> None:
     entry = ENTRIES["RiskStatus"]
     assert entry["kind"] == "enum"
@@ -76,7 +73,6 @@ def test_scalar_definition_with_an_enum_has_an_entry() -> None:
     assert "enum" in target
 
 
-@pytest.mark.spec("NAM-009.04")
 def test_scalar_definition_without_an_enum_has_no_entry() -> None:
     sites = {site for t in MANIFEST["types"] for site in t["sites"]}
     scalars = [
@@ -93,14 +89,12 @@ def test_scalar_definition_without_an_enum_has_no_entry() -> None:
     assert {f"#/definitions/{key}" for key in scalars}.isdisjoint(sites)
 
 
-@pytest.mark.spec("NAM-010.01")
 def test_document_entry_records_its_body_field() -> None:
     entry = ENTRIES["SystemSecurityPlanDocument"]
     assert entry["kind"] == "document"
     assert entry["body-field"] == "system-security-plan"
 
 
-@pytest.mark.spec("NAM-010.02")
 def test_union_entry_records_each_branch() -> None:
     entry = ENTRIES["CatalogGroup"]
     assert entry["kind"] == "union"
@@ -112,7 +106,6 @@ def test_union_entry_records_each_branch() -> None:
     assert ENTRIES["CatalogGroupWithGroups"]["kind"] == "object"
 
 
-@pytest.mark.spec("NAM-010.03")
 def test_enum_entry_records_whether_it_is_open() -> None:
     assert ENTRIES["HashAlgorithm"]["kind"] == "enum"
     assert ENTRIES["HashAlgorithm"]["closed"] is False
@@ -123,14 +116,12 @@ def test_enum_entry_records_whether_it_is_open() -> None:
     assert adapter.validate_python({"algorithm": "x-new", "value": "v"})
 
 
-@pytest.mark.spec("NAM-010.04")
 def test_single_or_many_entry_records_its_item_type() -> None:
     entry = ENTRIES["MappingCollectionMappings"]
     assert entry["kind"] == "single-or-many"
     assert entry["item"] == "Mapping"
 
 
-@pytest.mark.spec("NAM-011.01")
 def test_enum_entry_holds_no_enum_value() -> None:
     entry = ENTRIES["HashAlgorithm"]
     assert set(entry) == {"name", "kind", "sites", "closed"}
@@ -145,7 +136,6 @@ def test_enum_entry_holds_no_enum_value() -> None:
     assert any("[names.schema.json]" in f for f in _validate(changed))
 
 
-@pytest.mark.spec("NAM-011.02")
 def test_object_entry_holds_no_field_name() -> None:
     entry = ENTRIES["Hash"]
     assert set(entry) == {"name", "kind", "sites"}
@@ -156,7 +146,6 @@ def test_object_entry_holds_no_field_name() -> None:
     assert any("[names.schema.json]" in f for f in _validate(changed))
 
 
-@pytest.mark.spec("NAM-013.02")
 def test_unknown_member_fails() -> None:
     changed = copy.deepcopy(MANIFEST)
     changed["types"][0]["unknown"] = True
@@ -169,7 +158,19 @@ def test_unknown_member_fails() -> None:
     assert any("[names.schema.json]" in f for f in _validate(top))
 
 
-@pytest.mark.spec("NAM-014.01")
+@pytest.mark.spec("GEN-005.03")
+def test_enum_values_come_from_the_schema_and_member_names_from_the_binding() -> None:
+    entry = ENTRIES["HashAlgorithm"]
+    assert "values" not in entry
+    node = manifest_mod.resolve_pointer(SCHEMA, entry["sites"][0])
+    assert isinstance(node, dict)
+    assert {m.value for m in models.HashAlgorithm} == set(node["enum"])
+    # The binding applies its own casing rules to the member names.
+    assert {m.name: m.value for m in models.HashAlgorithm}["SHA_256"] == "SHA-256"
+    assert all(m.name.isidentifier() for m in models.HashAlgorithm)
+
+
+@pytest.mark.spec("GEN-002.01")
 def test_body_field_is_written_as_an_escaped_literal() -> None:
     # The pattern of a body field leaves no quote, backslash, or newline.
     pattern = NAMES_SCHEMA["definitions"]["key"]["pattern"]
@@ -191,7 +192,6 @@ def test_body_field_is_written_as_an_escaped_literal() -> None:
             assert entry["body-field"] in literals
 
 
-@pytest.mark.spec("NAM-020.01")
 def test_group_without_a_distinguishing_property_conforms_to_each_branch() -> None:
     variants = ENTRIES["CatalogGroup"]["variants"]
     assert {v["property"] for v in variants} == {"groups", "controls"}

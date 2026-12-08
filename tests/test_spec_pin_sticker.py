@@ -3,7 +3,7 @@
 The badge is the version badge of the store's README sticker
 (``docs/sticker.md`` of the store). Shields reads ``version`` from
 ``spec-pin.json`` on the default branch, so that file must hold the pinned spec
-artifact version (SRF-009). The sticker's status badge is not shown.
+artifact version. The sticker's status badge is not shown.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import json
 import re
 from pathlib import Path
 
-import pytest
 from support.spec_artifact import SPEC_ARTIFACT_VERSION
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +34,6 @@ _BADGE_ROW = re.compile(r'<p align="center">(.*?)</p>', re.DOTALL)
 _BADGE = re.compile(r'<a href="([^"]+)"><img alt="[^"]*" src="([^"]+)"></a>')
 
 
-@pytest.mark.spec("SRF-009.01", "SRF-009.02")
 def test_spec_pin_file_holds_the_pinned_version():
     pin = json.loads((REPO_ROOT / "spec-pin.json").read_text(encoding="utf-8"))
     assert pin == {"version": SPEC_ARTIFACT_VERSION}

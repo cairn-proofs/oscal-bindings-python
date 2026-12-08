@@ -2,7 +2,7 @@
 
 The released manifest of the pinned spec artifact must pass against the
 artifact schema. Each changed copy must fail with a failure that names the
-problem. Test names carry the scenario id of the naming-manifest capability
+problem. Test names carry the scenario id of the generated-models capability
 where one exists.
 """
 
@@ -99,11 +99,11 @@ def test_load_validated_manifest_returns_released_manifest() -> None:
 
 
 # ---------------------------------------------------------------------------
-# NAM-003: names, references, format, and release
+# Names, references, format, and release
 
 
-@pytest.mark.spec("NAM-003.01")
-def test_nam_003_01_name_with_non_identifier_character_is_invalid(
+@pytest.mark.spec("GEN-004.01")
+def test_gen_004_01_name_with_non_identifier_character_is_invalid(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     manifest["types"][0]["name"] = "Bad-Name"
@@ -115,16 +115,16 @@ def test_nam_003_01_name_with_non_identifier_character_is_invalid(
 
 
 @pytest.mark.parametrize("name", ["Bad Name", 'Bad"Name'])
-@pytest.mark.spec("NAM-003.01")
-def test_nam_003_01_name_with_space_or_quote_is_invalid(
+@pytest.mark.spec("GEN-004.01")
+def test_gen_004_01_name_with_space_or_quote_is_invalid(
     released: dict[str, Any], manifest: dict[str, Any], name: str
 ) -> None:
     manifest["types"][0]["name"] = name
     _assert_fails(_validate(released, manifest), "names.json/types/0")
 
 
-@pytest.mark.spec("NAM-003.03")
-def test_nam_003_03_name_with_final_newline_is_invalid(
+@pytest.mark.spec("GEN-004.03")
+def test_gen_004_03_name_with_final_newline_is_invalid(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     index, entry = next(
@@ -148,8 +148,8 @@ def test_name_check_uses_full_string_without_json_schema(
     )
 
 
-@pytest.mark.spec("NAM-003.02")
-def test_nam_003_02_duplicate_name_is_invalid(
+@pytest.mark.spec("GEN-004.02")
+def test_gen_004_02_duplicate_name_is_invalid(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     duplicate = manifest["types"][0]["name"]
@@ -160,8 +160,8 @@ def test_nam_003_02_duplicate_name_is_invalid(
     )
 
 
-@pytest.mark.spec("NAM-003.04")
-def test_nam_003_04_reference_to_missing_entry_is_invalid(
+@pytest.mark.spec("GEN-004.04")
+def test_gen_004_04_reference_to_missing_entry_is_invalid(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     union = _entry(manifest, "union")
@@ -175,7 +175,7 @@ def test_nam_003_04_reference_to_missing_entry_is_invalid(
 @pytest.mark.parametrize(
     ("kind", "field"), [("single-or-many", "item"), ("document-union", "members")]
 )
-def test_nam_003_04_item_and_member_references_must_name_an_entry(
+def test_gen_004_04_item_and_member_references_must_name_an_entry(
     released: dict[str, Any], manifest: dict[str, Any], kind: str, field: str
 ) -> None:
     entry = _entry(manifest, kind)
@@ -189,8 +189,8 @@ def test_nam_003_04_item_and_member_references_must_name_an_entry(
     )
 
 
-@pytest.mark.spec("NAM-022.01", "NAM-012.01")
-def test_nam_022_01_unsupported_format_version_is_stated(
+@pytest.mark.spec("GEN-003.01", "GEN-001.01")
+def test_gen_003_01_unsupported_format_version_is_stated(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     manifest["format"] = 2
@@ -199,8 +199,8 @@ def test_nam_022_01_unsupported_format_version_is_stated(
     ]
 
 
-@pytest.mark.spec("NAM-022.02")
-def test_nam_022_02_format_version_is_the_first_check(
+@pytest.mark.spec("GEN-003.02")
+def test_gen_003_02_format_version_is_the_first_check(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     manifest["format"] = 2
@@ -221,8 +221,8 @@ def test_format_value_of_other_type_is_not_supported(
     ]
 
 
-@pytest.mark.spec("NAM-021.01")
-def test_nam_021_01_manifest_without_format_is_invalid(
+@pytest.mark.spec("GEN-004.05")
+def test_gen_004_05_manifest_without_format_is_invalid(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     del manifest["format"]
@@ -233,8 +233,8 @@ def test_nam_021_01_manifest_without_format_is_invalid(
 
 
 @pytest.mark.parametrize("value", [[], "names", 1, None])
-@pytest.mark.spec("NAM-021.01")
-def test_nam_021_01_manifest_that_is_not_an_object_is_invalid(
+@pytest.mark.spec("GEN-004.05")
+def test_gen_004_05_manifest_that_is_not_an_object_is_invalid(
     released: dict[str, Any], value: object
 ) -> None:
     assert _validate(released, value) == ["[manifest] names.json is not a JSON object"]
@@ -250,7 +250,7 @@ def test_other_oscal_release_is_rejected(
     )
 
 
-@pytest.mark.spec("NAM-012.02")
+@pytest.mark.spec("GEN-001.02")
 def test_consumer_of_other_release_rejects_manifest(
     released: dict[str, Any],
 ) -> None:
@@ -261,11 +261,11 @@ def test_consumer_of_other_release_rejects_manifest(
 
 
 # ---------------------------------------------------------------------------
-# NAM-002: the schema hash
+# The schema hash
 
 
-@pytest.mark.spec("NAM-002.03")
-def test_nam_002_03_schema_hash_mismatch_is_detected(
+@pytest.mark.spec("GEN-001.03")
+def test_gen_001_03_schema_hash_mismatch_is_detected(
     released: dict[str, Any],
 ) -> None:
     _assert_fails(
@@ -287,11 +287,10 @@ def test_wrong_recorded_schema_hash_is_detected(
 
 
 # ---------------------------------------------------------------------------
-# NAM-001: pointers
+# Pointers
 
 
-@pytest.mark.spec("NAM-009.02")
-def test_nam_001_03_unresolvable_pointer_is_invalid(
+def test_unresolvable_pointer_is_invalid(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     entry = manifest["types"][0]
@@ -303,7 +302,7 @@ def test_nam_001_03_unresolvable_pointer_is_invalid(
 
 
 @pytest.mark.parametrize("token", ["__proto__", "constructor"])
-def test_nam_001_03_inherited_member_pointer_does_not_resolve(
+def test_inherited_member_pointer_does_not_resolve(
     released: dict[str, Any], manifest: dict[str, Any], token: str
 ) -> None:
     entry = manifest["types"][0]
@@ -326,11 +325,10 @@ def test_pointer_in_two_entries_is_invalid(
 
 
 # ---------------------------------------------------------------------------
-# NAM-004: the JSON Schema and the store checks
+# The JSON Schema and the store checks
 
 
-@pytest.mark.spec("NAM-004.01")
-def test_nam_004_01_entry_without_kind_fails_and_names_entry(
+def test_entry_without_kind_fails_and_names_entry(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     entry = manifest["types"][0]
@@ -341,8 +339,7 @@ def test_nam_004_01_entry_without_kind_fails_and_names_entry(
     )
 
 
-@pytest.mark.spec("NAM-013.01")
-def test_nam_004_02_schema_file_name_with_path_fails(
+def test_schema_file_name_with_path_fails(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     manifest["schema"]["file"] = "../schema.json"
@@ -351,8 +348,7 @@ def test_nam_004_02_schema_file_name_with_path_fails(
     )
 
 
-@pytest.mark.spec("NAM-004.03")
-def test_nam_004_03_variant_property_not_a_key_fails_and_names_entry(
+def test_variant_property_not_a_key_fails_and_names_entry(
     released: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
     union = _entry(manifest, "union")
@@ -501,6 +497,7 @@ def test_resolve_pointer_resolves_own_proto_and_constructor_keys() -> None:
     assert manifest_mod.resolve_pointer(root, "#/constructor") is True
 
 
+@pytest.mark.spec("GEN-005.04")
 def test_resolve_pointer_resolves_escaped_keys() -> None:
     root = {"a~b": {}, "a/b": {}}
     assert manifest_mod.resolve_pointer(root, "#/a~0b") == {}
@@ -603,7 +600,7 @@ def test_load_validated_manifest_rejects_missing_artifact_schema(
 def test_load_validated_manifest_hashes_the_given_bytes(
     released: dict[str, Any],
 ) -> None:
-    """NAM-002.03: bytes whose sha256 differs from ``schema.sha256`` fail."""
+    """bytes whose sha256 differs from ``schema.sha256`` fail."""
     paths = pin.artifact_paths(ensure_spec_artifact())
     with pytest.raises(manifest_mod.ManifestError, match=r"schema\.sha256"):
         manifest_mod.load_validated_manifest(
@@ -618,7 +615,7 @@ def test_load_validated_manifest_hashes_the_given_bytes(
 def test_load_validated_manifest_hashes_an_explicit_schema_path(
     tmp_path: Path, released: dict[str, Any]
 ) -> None:
-    """NAM-002.03: an explicit schema file whose sha256 differs fails."""
+    """an explicit schema file whose sha256 differs fails."""
     other = tmp_path / "schema.json"
     other.write_bytes(released["schema_bytes"] + b"\n")
     paths = pin.artifact_paths(ensure_spec_artifact())

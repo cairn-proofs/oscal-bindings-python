@@ -443,7 +443,7 @@ def test_main_rejects_an_artifact_schema_with_another_hash(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """NAM-002.03: a schema whose sha256 differs from ``schema.sha256`` fails."""
+    """A schema whose sha256 differs from ``schema.sha256`` fails."""
     root = tmp_path / "artifact"
     _copy_artifact(paths, root, paths.schema.read_bytes() + b"\n")
     monkeypatch.setattr(hoist_mod, "ensure_spec_artifact", lambda: root)
@@ -523,11 +523,10 @@ def test_merge_ignores_title_and_description(
 # 2.2 Guards
 
 
-@pytest.mark.spec("MDL-021.03")
 def test_merge_of_different_bodies_fails_and_names_both_sites(
     schema: dict[str, Any], manifest: dict[str, Any]
 ) -> None:
-    """MDL-021.03: two merged places with different fields abort the hoist."""
+    """Two merged places with different fields abort the hoist."""
     first, second = _entry(manifest, "MetadataPartyExternalId")["sites"]
     node = manifest_mod.resolve_pointer(schema, second)
     node["properties"]["extra"] = {"$ref": "#/definitions/StringDatatype"}
