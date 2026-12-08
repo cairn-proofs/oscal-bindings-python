@@ -77,7 +77,8 @@ command, and it proves that the archive holds the tagged files.
    name, and `OSCAL_RELEASE` derive from them.
 2. Edit `spec-pin.json`, the two pin assertions in `tests/test_spec_artifact_script.py`, and each mention of
    `0.10.0+oscal.1.2.3` in `AGENTS.md`, `DEVELOPING.md`, and `.agents/summary/*.md`. A `git grep` for
-   `0.10.0+oscal` outside `openspec/changes/archive` and `tests/.corpus_cache` must then find nothing.
+   `0.10.0+oscal` outside `openspec/changes` and `tests/.corpus_cache` must then find nothing. The files of this change
+   and of the archived changes name the old pin on purpose, so the search excludes them.
 3. The two reference links of `openspec/specs/failure-locations/spec.md` write the tag as `v0.10.0%2Boscal.1.2.3`, so
    that search does not find them. They stay. They name the tag where PRS-021 and CNS-024 are, and the text of both
    requirements is the same in 0.11.0.
@@ -95,6 +96,14 @@ command, and it proves that the archive holds the tagged files.
    the mark, and the strict mode forces that deletion.
 3. The tests that cite `SRF-006.*`, `SRF-007.*`, and `SRF-009.*` lose the citation (D4). Their checks stay: they test
    the store schema, the `spec-pin.json` badge, and the ledger of the archive.
+4. `test_schema_rejects_malformed_entries` in `tests/test_traceability.py` builds an invalid record as
+   `{"format": 1, "operations": [entry]}`. The schema of 0.11.0 requires `format` 2 and the members `pin`,
+   `requirements`, and `badge`, so each parameter of the test is invalid for those reasons and not for its entry. The
+   test then passes when the entry rule does not exist. The test builds the record from a valid format 2 shell instead
+   (`format` 2, `pin`, `requirements`, and `badge`), and it adds the entry under test. The test first asserts that the
+   shell alone is valid.
+   Only the entry is then at fault. This test is not an expected failure, because it checks the entry rule of the schema
+   and not the record of the binding.
 
 Alternative: move the record to format 2 in this change. Rejected. It needs the vendored archive, the checker, and 181
 statuses, which [#103](https://github.com/cairn-proofs/oscal-bindings-python/issues/103) owns.
@@ -110,6 +119,9 @@ Alternative: skip the test. Rejected. A skipped check is not a pass, and a skip 
    target with the same title as the retired scenario. The expected targets are `GEN-001` to `GEN-006`.
 3. If the target is a requirement of the contract store (`STO-*`), or the entry has no target, drop the citation.
    The binding checker fails a citation of a store requirement.
+   A target whose scenarios do not match the test also gives a drop. Example: `SRF-009` becomes `SRF-018`. The
+   scenarios of `SRF-018` do not state a condition on `spec-pin.json`, so `tests/test_spec_pin_sticker.py` loses its
+   citation of `SRF-009.01` and `SRF-009.02`, and its checks stay (D3 item 3).
 4. A test keeps running when its citation is dropped. The change deletes no test. A test that cited a retired
    identifier and that no replacement covers stays as an uncited check of the binding.
 5. A docstring, comment, document, or marker description that names a retired identifier changes the same way. Where
@@ -135,11 +147,11 @@ case, and no record entry covers. Each one gets one of these results:
    `KNOWN GAP` and names the issue:
    1. REF scenarios without a corpus case: [#113](https://github.com/cairn-proofs/oscal-bindings-python/issues/113).
    2. PRR scenarios without a corpus case: [#114](https://github.com/cairn-proofs/oscal-bindings-python/issues/114).
-   3. CNS-027 to CNS-030: [#115](https://github.com/cairn-proofs/oscal-bindings-python/issues/115).
-   4. The changed scenarios of CNS-014 and CNS-015:
-      [#102](https://github.com/cairn-proofs/oscal-bindings-python/issues/102).
-   5. ERR-014 to ERR-016: [#110](https://github.com/cairn-proofs/oscal-bindings-python/issues/110).
-   6. SRF-015 to SRF-020: [#103](https://github.com/cairn-proofs/oscal-bindings-python/issues/103).
+   3. CNS-027 to CNS-030 and CNS-015.03: [#115](https://github.com/cairn-proofs/oscal-bindings-python/issues/115).
+      CNS-015.03 needs the remote target nodes of CNS-027 to CNS-030. CNS-014.02 and CNS-015.02 are unchanged and keep
+      their record entries of [#102](https://github.com/cairn-proofs/oscal-bindings-python/issues/102).
+   4. ERR-014 to ERR-016: [#110](https://github.com/cairn-proofs/oscal-bindings-python/issues/110).
+   5. SRF-015 to SRF-020: [#103](https://github.com/cairn-proofs/oscal-bindings-python/issues/103).
 4. The scenario does not apply to this binding for another reason. The record states that reason in a specific
    sentence.
 
@@ -185,6 +197,13 @@ The runner is `tests/test_conformance.py`. It gets these parts.
    `tests/support/corpus_resolver.py`. `tests/support/corpus.py` fetches the NIST and AWS corpora and has no part in the
    spec corpus.
 
+8. **Detail test.** `test_case_detail` compares the failure entries of the `parse` and `validate-element` cases and
+   runs the builder cases through their adapter. It has no input for the five new operations: the call
+   `OPERATIONS[operation](case)` gives no parsed input, and an adapter that needs one raises `TypeError`, which a strict
+   expected failure with `raises=AssertionError` does not accept. `_has_detail` therefore excludes the five new
+   operations. `test_case` already compares `expected-constraints` of a `check-remote-constraints` case (item 5.4), so
+   `test_case_detail` would compare nothing more for it.
+
 Alternative: run the new operations only after they exist. Rejected. The runner would then change in each later
 change, and a corpus case with an unknown operation would fail the guard.
 
@@ -205,7 +224,8 @@ change, and a corpus case with an unknown operation would fail the guard.
 5. The expected result of `hatch test -- tests/test_conformance.py`, computed from the corpus, is:
    1. `test_case`: 546 items, 5 skipped, 414 expected failures (243 for #102, 58 for #113, 102 for #114, 11 for #115),
       and 127 passes.
-   2. `test_case_detail`: 250 expected failures (243 for #102, 7 for #115).
+   2. `test_case_detail`: 243 items, all expected failures for #102. The 7 `check-remote-constraints` cases with
+      `expected-constraints` are not items of this test (D6 item 8).
    The apply task checks these numbers. A difference points to a rule that is wrong.
 
 ### D8: The category test allows the three categories that no class maps yet

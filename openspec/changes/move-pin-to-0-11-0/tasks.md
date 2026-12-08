@@ -13,7 +13,7 @@ Never edit `src/oscal_bindings/v1/models.py`.
   `tests/test_spec_artifact_script.py`, and each mention of the old pin in `AGENTS.md`, `DEVELOPING.md`, and
   `.agents/summary/*.md` (design D2). Verify with
   `hatch test -- tests/test_spec_artifact.py tests/test_spec_artifact_script.py`, and verify that
-  `git grep -n -F "0.10.0+oscal" -- . ':!openspec/changes/archive' ':!tests/.corpus_cache'` finds nothing.
+  `git grep -n -F "0.10.0+oscal" -- . ':!openspec/changes' ':!tests/.corpus_cache'` finds nothing.
 - [ ] 1.3 Run `hatch run generate`. Verify that `git diff --exit-code -- src/oscal_bindings/v1/models.py` reports no
   change. If a guard fails, change the script and not `models.py`.
 
@@ -27,17 +27,19 @@ Never edit `src/oscal_bindings/v1/models.py`.
   3. The order of the recorded URIs, an empty `expected-requests`, and an absent `expected-requests`.
   4. A results file from synthetic outcomes.
 - [ ] 2.2 In `tests/test_conformance.py`, add the five operations, their adapters, and their `expected*` fields. Add
-  the lookup by name with `OperationNotOffered`, and the skip of a case whose `yaml` field is `false` (design D6 items
-  1 to 3 and 6). Add unit tests in `tests/test_corpus_runner.py`.
+  the lookup by name with `OperationNotOffered`, the skip of a case whose `yaml` field is `false`, and the exclusion of
+  the five operations from `_has_detail` (design D6 items 1 to 3, 6, and 8). Add unit tests in
+  `tests/test_corpus_runner.py`.
   They run the adapters with fake operations. They show the `OperationNotOffered` failure for a missing name.
-  They assert that the skipped set equals the set of cases with `"yaml": false`.
+  They assert that the skipped set equals the set of cases with `"yaml": false`, and that `test_case_detail` has no
+  item for the five new operations.
   Verify with `hatch test -- tests/test_corpus_runner.py`.
 - [ ] 2.3 In `tests/support/expected_failures.py`, add the rules of design D7 and the URL constant of design D3. Add
   the strict expected failure to `test_record_conforms_to_store_schema`. Update the docstring of the module and the
   description of the rules in `AGENTS.md` and `DEVELOPING.md`. Verify with `hatch test -- tests/test_conformance.py`
   that `test_case` has 546 items, 5 skipped, 414 expected failures, and 127 passes. Verify that `test_case_detail`
-  has 250 expected failures. In a scratch copy, remove a case from a rule and confirm that the run fails. In a scratch
-  copy, add a passing case to a rule and confirm that the run fails.
+  has 243 items, all expected failures. In a scratch copy, remove a case from a rule and confirm that the run fails.
+  In a scratch copy, add a passing case to a rule and confirm that the run fails.
 - [ ] 2.4 Change `test_every_category_is_mapped` as design D8 states. Verify with
   `hatch test -- tests/test_conformance.py -k category`.
 - [ ] 2.5 Add the `required-keys.json` test and its unit test (design D9). Verify with
@@ -49,9 +51,13 @@ Never edit `src/oscal_bindings/v1/models.py`.
 ## 3. Retired identifiers and scenario coverage
 
 - [ ] 3.1 Follow each retired or moved identifier by the rules of design D4, in `tests/`, `scripts/`, `pyproject.toml`,
-  `AGENTS.md`, `DEVELOPING.md`, and `.agents/summary/`. Read each test before it cites a replacement scenario. Verify
-  with `git grep -n -E "(MDL|NAM)-[0-9]{3}" -- . ':!openspec/changes/archive' ':!tests/.corpus_cache'`, which finds no
-  citation of a retired requirement, and with `hatch test -- tests/test_model_derivation.py tests/test_manifest.py
+  `AGENTS.md`, `DEVELOPING.md`, and `.agents/summary/`. Read each test before it cites a replacement scenario. Build
+  the invalid record of `test_schema_rejects_malformed_entries` from a valid format 2 shell, and assert that the shell
+  alone is valid (design D3 item 4). Verify with
+  `git grep -n -E "(MDL|NAM)-[0-9]{3}" -- . ':!openspec/changes' ':!tests/.corpus_cache'`, which finds only the two
+  fixtures that name `MDL-004` as a retired identifier on purpose (`tests/test_traceability.py` in
+  `test_detects_an_unresolvable_identifier`, and `tests/test_spec_surface_versioning.py` in its `retired_ids`
+  assertion). Verify with `hatch test -- tests/test_model_derivation.py tests/test_manifest.py
   tests/test_manifest_scenarios.py tests/test_hoist_names.py tests/test_spec_pin_sticker.py tests/test_traceability.py
   tests/test_spec_surface_versioning.py`.
 - [ ] 3.2 Classify each scenario that `tests/test_spec_coverage.py` reports by the four rules of design D5. Add the
