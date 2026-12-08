@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-07
+# The contract lives in the spec store. This change moves the pin, follows the retired identifiers, and updates the
+# conformance runner. It adds no binding-local requirement and changes no local requirement.
+skip_specs: true
