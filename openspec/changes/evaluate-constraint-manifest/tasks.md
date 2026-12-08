@@ -6,22 +6,22 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
 
 ## 1. Branch and shipped data
 
-- [ ] 1.1 Check `git branch --show-current`. The branch must be the feature branch of #102, not `main`. Verify with the
+- [x] 1.1 Check `git branch --show-current`. The branch must be the feature branch of #102, not `main`. Verify with the
   command output.
-- [ ] 1.2 Add the field `constraints` (`manifest/<release>/constraints.json`) to `ArtifactPaths` in
+- [x] 1.2 Add the field `constraints` (`manifest/<release>/constraints.json`) to `ArtifactPaths` in
   `scripts/spec_artifact.py`. Verify that `tests/test_spec_artifact.py` covers the field, and passes with
   `hatch test -- tests/test_spec_artifact.py`.
-- [ ] 1.3 Add `scripts/ship_constraints.py`. It copies the pinned `constraints.json` byte for byte to
+- [x] 1.3 Add `scripts/ship_constraints.py`. It copies the pinned `constraints.json` byte for byte to
   `src/oscal_bindings/v1/constraints.json` through a temporary file and `os.replace`. Add it as the last step of the
   `generate` script in `pyproject.toml`. Verify with `hatch run generate`: the new file exists, `models.py` is
   unchanged, and `git status --short` shows only the new file `src/oscal_bindings/v1/constraints.json`, `scripts/ship_constraints.py`,
   and `pyproject.toml`.
-- [ ] 1.4 Add `tests/test_constraints_data.py`. It compares the bytes of the shipped file with the pinned file, checks
+- [x] 1.4 Add `tests/test_constraints_data.py`. It compares the bytes of the shipped file with the pinned file, checks
   that `oscal-release` equals `__oscal_schema_version__`, checks that a failing step leaves the file unchanged, and
   checks that the manifest loads through `importlib.resources` with the artifact cache path made unavailable (the scenario
   "A wheel with no spec artifact"; cites the scenarios of the spec `constraint-manifest-data`). Verify with
   `hatch test -- tests/test_constraints_data.py`.
-- [ ] 1.5 Extend the drift check of `.github/workflows/build.yml` to `src/oscal_bindings/v1/constraints.json`. Update
+- [x] 1.5 Extend the drift check of `.github/workflows/build.yml` to `src/oscal_bindings/v1/constraints.json`. Update
   `DEVELOPING.md` ("Code Generation Pipeline", "Moving the pin", "File Structure") and the directory map and pipeline
   paragraphs of `AGENTS.md`. Verify with `git diff` that each mention of `models.py` regeneration also names the data
   file, and that `hatch run lint` passes.

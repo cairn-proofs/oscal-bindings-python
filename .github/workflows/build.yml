@@ -81,15 +81,15 @@ jobs:
         with:
           version: 2026.9.15
 
-      # `release` regenerates models.py from the pinned spec artifact. A diff
-      # means the committed file is not what the pin generates. The `test`
-      # jobs run against the committed file, so this check is what ties their
-      # result to the generated one.
+      # `release` regenerates models.py and constraints.json from the pinned
+      # spec artifact. A diff means a committed file is not what the pin
+      # generates. The `test` jobs run against the committed files, so this
+      # check is what ties their result to the generated ones.
       - name: Generate models
         run: hatch run generate
 
-      - name: Check that the committed models.py matches the generated one
-        run: git diff --exit-code -- src/oscal_bindings/v1/models.py
+      - name: Check that the committed models.py and constraints.json match the generated ones
+        run: git diff --exit-code -- src/oscal_bindings/v1/models.py src/oscal_bindings/v1/constraints.json
 
       - name: Lint
         run: hatch run lint

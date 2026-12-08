@@ -59,6 +59,8 @@ class ArtifactPaths:
     """``manifest/names.schema.json``: the JSON Schema of ``names.json``."""
     corpus: Path
     """``corpus/<release>``: the conformance corpus directory."""
+    constraints: Path
+    """``manifest/<release>/constraints.json``: the constraint manifest."""
 
 
 def artifact_paths(root: Path) -> ArtifactPaths:
@@ -73,6 +75,7 @@ def artifact_paths(root: Path) -> ArtifactPaths:
         names=root / "manifest" / OSCAL_RELEASE / "names.json",
         names_schema=root / "manifest" / "names.schema.json",
         corpus=root / "corpus" / OSCAL_RELEASE,
+        constraints=root / "manifest" / OSCAL_RELEASE / "constraints.json",
     )
 
 
@@ -98,6 +101,7 @@ def main() -> int:
         ("names", paths.names),
         ("names-schema", paths.names_schema),
         ("corpus", paths.corpus),
+        ("constraints", paths.constraints),
     ):
         print(f"{label}: {path}")
     return 0
