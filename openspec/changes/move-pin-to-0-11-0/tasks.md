@@ -5,19 +5,19 @@ Never edit `src/oscal_bindings/v1/models.py`.
 
 ## 1. Check the archive and move the pin
 
-- [ ] 1.1 Download `oscal-bindings-specs-0.11.0+oscal.1.2.3.tar.gz` and `SHA256SUMS` from the release to `tmp/`. Run the
+- [x] 1.1 Download `oscal-bindings-specs-0.11.0+oscal.1.2.3.tar.gz` and `SHA256SUMS` from the release to `tmp/`. Run the
   four checks of design D1. Check that checks 1 to 3 pass and that the digest is
   `a6daf77513360edb80389f087bc2589fe82486b0e8ef20f901119b404cd7a268`. Write each result in the commit message of 1.2,
   and state if check 4 did not run. Before the pin move, run
   `hatch test --all > ./tmp/g1-pin-move-baseline.log 2>&1; echo "EXIT: $?"` and
   `hatch test -- tests/test_conformance.py`. Write the `skipped` and `xfailed` totals of each Python version of the
   first run, and the `xfailed` total of the second run, in the commit message of 1.2. Task 5.1 compares with them.
-- [ ] 1.2 Edit `scripts/spec_artifact.py`, `spec-pin.json`, the two pin assertions in
+- [x] 1.2 Edit `scripts/spec_artifact.py`, `spec-pin.json`, the two pin assertions in
   `tests/test_spec_artifact_script.py`, and each mention of the old pin in `AGENTS.md`, `DEVELOPING.md`, and
   `.agents/summary/*.md` (design D2). Check with
   `hatch test -- tests/test_spec_artifact.py tests/test_spec_artifact_script.py`, and check that
   `git grep -n -F "0.10.0+oscal" -- . ':!openspec/changes' ':!tests/.corpus_cache'` finds nothing.
-- [ ] 1.3 Run `hatch run generate`. Check that `git diff --exit-code -- src/oscal_bindings/v1/models.py` reports no
+- [x] 1.3 Run `hatch run generate`. Check that `git diff --exit-code -- src/oscal_bindings/v1/models.py` reports no
   change. If a guard fails, change the script and not `models.py`.
 
 ## 2. Runner for the whole corpus
