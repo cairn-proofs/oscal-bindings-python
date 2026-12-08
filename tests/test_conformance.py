@@ -2,13 +2,15 @@
 
 One test per case in ``corpus/<release>/cases.json`` of the pinned spec
 artifact (``tests/support/spec_artifact.py``). A case with
-``expected-locations`` or ``expected-constraints`` also has a detail test. The
-operations and case fields are defined in the artifact's
+``expected-locations`` or ``expected-constraints`` also has a detail test, except
+a case of the five operations of reference resolution, profile resolution, and
+remote constraints. The operations and case fields are defined in the artifact's
 ``corpus/<release>/README.md``. A case that a rule of
 ``tests/support/expected_failures.py`` selects is a strict expected failure:
 when the defect is fixed, the case passes unexpectedly and the run fails until
-the rule is removed. The runner ignores any ``known-defects`` field in the
-corpus; this binding keeps its own rules.
+the rule is removed. The runner skips a case whose ``yaml`` field does not match
+the binding (``tests/support/corpus_resolver.py``). The runner ignores any
+``known-defects`` field in the corpus; this binding keeps its own rules.
 """
 
 from __future__ import annotations
@@ -19,10 +21,16 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from support.canonical_json import canonicalize, normalize_datetime
+from support.corpus_resolver import (
+    RESOLUTION_OPERATIONS,
+    build_resolver,
+    check_requests,
+    yaml_mismatch,
+)
 from support.expected_failures import (
     detail_expected_failures,
     expected_failures,
@@ -173,6 +181,19 @@ _EXPECTED_FIELDS: dict[str, frozenset[str]] = {
     "build-rlink": _BUILDER,
     "build-resource": _BUILDER,
     "facade": frozenset({"expected", "expected-category"}),
+    "resolve-import": frozenset(
+        {"expected", "expected-base-uri", "expected-category", "expected-requests"}
+    ),
+    "resolve-link": frozenset({"expected-category", "expected-element"}),
+    "resolve-document-link": frozenset(
+        {"expected", "expected-base-uri", "expected-category", "expected-requests"}
+    ),
+    "resolve-profile": frozenset(
+        {"expected", "expected-category", "expected-requests"}
+    ),
+    "check-remote-constraints": frozenset(
+        {"expected-category", "expected-constraints", "expected-requests"}
+    ),
 }
 
 
@@ -212,23 +233,35 @@ def _load_cases(
         if detail and not _has_detail(case):
             continue
         issue = issues.get(case["id"])
-        marks = (
-            [
+        marks: list[pytest.MarkDecorator] = []
+        if yaml_mismatch(case):
+            marks.append(
+                pytest.mark.skip(
+                    reason=f"the case applies to a binding with yaml {case['yaml']}"
+                )
+            )
+        elif issue:
+            marks.append(
                 pytest.mark.xfail(
                     strict=True,
                     raises=AssertionError,
                     reason=f"known defect: {issue}",
                 )
-            ]
-            if issue
-            else []
-        )
+            )
         params.append(pytest.param(case, id=case["id"], marks=marks))
     return params
 
 
 def _has_detail(case: dict[str, Any]) -> bool:
-    return "expected-locations" in case or "expected-constraints" in case
+    """Say whether ``test_case_detail`` takes the case.
+
+    The five operations of ``RESOLUTION_OPERATIONS`` have no item: the detail test
+    has no parsed input for them, and ``test_case`` compares their
+    ``expected-constraints`` already.
+    """
+    return case["operation"] not in RESOLUTION_OPERATIONS and (
+        "expected-locations" in case or "expected-constraints" in case
+    )
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -499,6 +532,125 @@ def _build_resource(case: dict[str, Any]) -> None:
     _build(case, ob.make_resource, arguments)
 
 
+class OperationNotOffered(AssertionError):  # noqa: N818
+    """The binding offers no operation of this name yet.
+
+    The class is an ``AssertionError``, so the strict expected failure of a case of
+    that operation (``raises=AssertionError``) accepts it. Any other exception fails
+    the run.
+    """
+
+
+def _offered(name: str) -> Callable[..., Any]:
+    """Look up the operation ``name`` on ``oscal_bindings`` when a case runs.
+
+    Raises ``OperationNotOffered`` when the binding has no such name.
+    """
+    operation = getattr(ob, name, None)
+    if operation is None:
+        msg = f"oscal_bindings offers no {name}"
+        raise OperationNotOffered(msg)
+    return cast("Callable[..., Any]", operation)
+
+
+def _resolution(
+    case: dict[str, Any],
+    run: Callable[[], Any],
+    requests: list[str],
+    compare: Callable[[dict[str, Any], Any], None],
+) -> None:
+    """Run the operation of a case, then compare its result and its requests.
+
+    The operation reports ``expected-category``, or its result passes ``compare``.
+    In each case, the URIs that it gave to the resolver equal ``expected-requests``.
+    """
+    if "expected-category" in case:
+        _expect_error(case, run)
+    else:
+        compare(case, run())
+    check_requests(case, requests)
+
+
+def _compare_target(case: dict[str, Any], result: Any) -> None:
+    """Compare a target, a pair of the parsed document and its base URI."""
+    document, base_uri = result
+    expected = (corpus_root() / case["expected"]).read_bytes()
+    assert canonicalize(ob.serialize_oscal(document)) == expected
+    assert base_uri == case.get("expected-base-uri")
+
+
+def _compare_catalog(case: dict[str, Any], result: Any) -> None:
+    """Compare a resolved catalog, which is the body of a catalog document."""
+    expected = (corpus_root() / case["expected"]).read_bytes()
+    assert canonicalize(result.model_dump_json()) == expected
+
+
+def _compare_element(case: dict[str, Any], result: Any) -> None:
+    expected = canonicalize(json.dumps(case["expected-element"]))
+    assert canonicalize(result.model_dump_json()) == expected
+
+
+def _compare_constraints(case: dict[str, Any], result: Any) -> None:
+    check_constraints(list(result), case["expected-constraints"])
+
+
+def _resolve_reference(case: dict[str, Any], src: Path, name: str) -> None:
+    """Run ``resolve-import`` or ``resolve-document-link``."""
+    operation = _offered(name)
+    document = ob.parse_oscal(src.read_text("utf-8"))
+    resolver = build_resolver(case["resolver"], corpus_root())
+    _resolution(
+        case,
+        lambda: operation(document, case["reference"], case.get("base-uri"), resolver),
+        resolver.requests,
+        _compare_target,
+    )
+
+
+def _resolve_import(case: dict[str, Any], src: Path) -> None:
+    _resolve_reference(case, src, "resolve_import")
+
+
+def _resolve_document_link(case: dict[str, Any], src: Path) -> None:
+    _resolve_reference(case, src, "resolve_document_link")
+
+
+def _resolve_link(case: dict[str, Any], src: Path) -> None:
+    """The operation reads no target, so the case has no resolver and no base URI."""
+    operation = _offered("resolve_link")
+    document = ob.parse_oscal(src.read_text("utf-8"))
+    _resolution(
+        case,
+        lambda: operation(document, case["reference"]),
+        [],
+        _compare_element,
+    )
+
+
+def _resolve_profile(case: dict[str, Any], src: Path) -> None:
+    operation = _offered("resolve_profile")
+    document = ob.parse_oscal(src.read_text("utf-8"))
+    resolver = build_resolver(case["resolver"], corpus_root())
+    _resolution(
+        case,
+        lambda: operation(document, case.get("base-uri"), resolver, case["timestamp"]),
+        resolver.requests,
+        _compare_catalog,
+    )
+
+
+def _check_remote_constraints(case: dict[str, Any], src: Path) -> None:
+    operation = _offered("check_remote_constraints")
+    document = ob.parse_oscal(src.read_text("utf-8"))
+    resolver = build_resolver(case["resolver"], corpus_root())
+    _resolution(
+        case,
+        lambda: operation(document, case.get("base-uri"), resolver, case["strict"]),
+        resolver.requests,
+        _compare_constraints,
+    )
+
+
 # Each operation takes the case, and the input path when the case has ``input``.
 OPERATIONS: dict[str, Callable[..., None]] = {
     "round-trip": _round_trip,
@@ -516,6 +668,11 @@ OPERATIONS: dict[str, Callable[..., None]] = {
     "build-hash": _build_hash,
     "build-rlink": _build_rlink,
     "build-resource": _build_resource,
+    "resolve-import": _resolve_import,
+    "resolve-link": _resolve_link,
+    "resolve-document-link": _resolve_document_link,
+    "resolve-profile": _resolve_profile,
+    "check-remote-constraints": _check_remote_constraints,
 }
 
 
@@ -607,8 +764,20 @@ def test_every_expected_failure_names_a_corpus_case() -> None:
     assert stale == [], f"expected failures not in the pinned corpus: {stale}"
 
 
+#: The corpus categories that no class of the binding maps yet. The change of
+#: https://github.com/cairn-proofs/oscal-bindings-python/issues/110 adds the three
+#: error classes, maps these names in ``category``, and deletes this constant.
+NOT_YET_MAPPED_CATEGORIES = frozenset(
+    {"reference-error", "integrity-error", "resolution-error"}
+)
+
+
 def test_every_category_is_mapped() -> None:
-    """Each category in the corpus has a branch in ``category``."""
+    """Each category in the corpus has a branch in ``category``, or is not yet mapped.
+
+    The corpus categories equal the mapped categories plus
+    ``NOT_YET_MAPPED_CATEGORIES``. A category that is neither fails the test.
+    """
     index = json.loads((corpus_root() / "cases.json").read_text("utf-8"))
     mapped = {
         category(FileNotFoundError()),
@@ -619,7 +788,69 @@ def test_every_category_is_mapped() -> None:
         category(OscalUnknownElementTypeError("Unknown element type: x")),
         category(OscalParseError("Failed to parse")),
     }
-    assert set(index["categories"]) == mapped
+    assert set(index["categories"]) == mapped | NOT_YET_MAPPED_CATEGORIES
+    assert mapped.isdisjoint(NOT_YET_MAPPED_CATEGORIES)
+
+
+def _key_pairs(node: object) -> set[str]:
+    """Collect each pair ``a>b`` of a document, at any depth.
+
+    A pair is the key ``b`` in an object that is the value of the key ``a``, or in
+    an item of an array that is the value of ``a``.
+    """
+    pairs: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            members = value if isinstance(value, list) else [value]
+            pairs |= {
+                f"{key}>{inner}"
+                for member in members
+                if isinstance(member, dict)
+                for inner in member
+            }
+            pairs |= _key_pairs(value)
+    elif isinstance(node, list):
+        for item in node:
+            pairs |= _key_pairs(item)
+    return pairs
+
+
+def unused_key_pairs(valid_directory: Path, pairs: list[str]) -> list[str]:
+    """List each pair that no JSON document under ``valid_directory`` uses."""
+    used: set[str] = set()
+    for path in sorted(valid_directory.rglob("*.json")):
+        used |= _key_pairs(json.loads(path.read_text("utf-8")))
+    return [pair for pair in pairs if pair not in used]
+
+
+def test_the_valid_corpus_uses_each_pair_of_required_keys() -> None:
+    """Each pair of ``required-keys.json`` occurs in a valid JSON document."""
+    pairs = json.loads((corpus_root() / "required-keys.json").read_text("utf-8"))[
+        "pairs"
+    ]
+    assert pairs, "required-keys.json lists no pair"
+    unused = unused_key_pairs(corpus_root() / "documents" / "valid", pairs)
+    assert unused == [], f"pairs that no valid document uses: {unused}"
+
+
+def test_required_keys_check_reports_a_missing_pair(tmp_path: Path) -> None:
+    """A pair that no document uses fails. A pair in an object or an array passes."""
+    valid = tmp_path / "valid"
+    (valid / "nested").mkdir(parents=True)
+    (valid / "one.json").write_text(
+        json.dumps({"catalog": {"controls": [{"class": "c", "links": []}]}}), "utf-8"
+    )
+    (valid / "nested" / "two.json").write_text(
+        json.dumps({"metadata": {"props": [{"ns": "n"}], "title": "t"}}), "utf-8"
+    )
+    (valid / "ignored.yaml").write_text("props:\n  ns: n\n  extra: 1\n", "utf-8")
+    # An object value and an array item both use a pair.
+    assert unused_key_pairs(valid, ["catalog>controls", "controls>class"]) == []
+    assert unused_key_pairs(valid, ["metadata>props", "props>ns"]) == []
+    # An absent pair fails, and so does one that only a YAML file or a wrong parent has.
+    assert unused_key_pairs(
+        valid, ["props>extra", "controls>ns", "class>controls", "links>class"]
+    ) == ["props>extra", "controls>ns", "class>controls", "links>class"]
 
 
 def test_a_case_with_an_unsupported_part_is_not_a_pass() -> None:

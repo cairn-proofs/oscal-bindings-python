@@ -22,7 +22,7 @@ Never edit `src/oscal_bindings/v1/models.py`.
 
 ## 2. Runner for the whole corpus
 
-- [ ] 2.1 Add `tests/support/corpus_resolver.py` with the resolver builder, the request comparison, and the writer of
+- [x] 2.1 Add `tests/support/corpus_resolver.py` with the resolver builder, the request comparison, and the writer of
   the results file (design D6 items 4, 5, and 7, and D10). Add `tests/test_corpus_runner.py` with a unit test for each
   case below. Check with `hatch test -- tests/test_corpus_runner.py`.
   1. An entry with `input`, and an entry with `retrieval-uri`.
@@ -31,25 +31,25 @@ Never edit `src/oscal_bindings/v1/models.py`.
   4. A results file from synthetic outcomes.
   5. A case with two expected outcomes appears once in `expected`. A case with one failed outcome and one expected
      outcome is in `failed` only.
-- [ ] 2.2 In `tests/test_conformance.py`, add the five operations, their adapters, and their `expected*` fields. Add
+- [x] 2.2 In `tests/test_conformance.py`, add the five operations, their adapters, and their `expected*` fields. Add
   the lookup by name with `OperationNotOffered`. Add the skip of a case whose `yaml` field is `false`. Exclude the five
   operations from `_has_detail` (design D6 items 1 to 3, 6, and 8). Add unit tests in `tests/test_corpus_runner.py`.
   They run the adapters with fake operations. They show the `OperationNotOffered` failure for a missing name.
   They assert that the skipped set equals the set of cases with `"yaml": false`, and that `test_case_detail` has no
   item for the five new operations.
   Check with `hatch test -- tests/test_corpus_runner.py`.
-- [ ] 2.3 In `tests/support/expected_failures.py`, add the rules of design D7 and the URL constant of design D3. Add
+- [x] 2.3 In `tests/support/expected_failures.py`, add the rules of design D7 and the URL constant of design D3. Add
   the strict expected failure to `test_record_conforms_to_store_schema`. Update the docstring of the module and the
   description of the rules in `AGENTS.md` and `DEVELOPING.md`. Check with
   `hatch test -- tests/test_conformance.py::test_case` that the summary line is 127 passed, 5 skipped, and 414 xfailed
   (546 items). Check with `hatch test -- tests/test_conformance.py::test_case_detail` that the summary line is 30
   passed and 243 xfailed (273 items) and nothing else. In a scratch copy, delete a case from a rule and check that the
   run fails. In a scratch copy, add a passing case to a rule and check that the run fails.
-- [ ] 2.4 Change `test_every_category_is_mapped` as design D8 states. Check with
+- [x] 2.4 Change `test_every_category_is_mapped` as design D8 states. Check with
   `hatch test -- tests/test_conformance.py -k category`.
-- [ ] 2.5 Add the `required-keys.json` test and its unit test (design D9). Check with
+- [x] 2.5 Add the `required-keys.json` test and its unit test (design D9). Check with
   `hatch test -- tests/test_conformance.py -k required_keys`.
-- [ ] 2.6 Add the hook of design D10 to `tests/conftest.py`. Run
+- [x] 2.6 Add the hook of design D10 to `tests/conftest.py`. Run
   `OSCAL_CORPUS_RESULTS=tmp/corpus-results.json hatch test -- tests/test_conformance.py` and check that the file
   holds `failed` as an empty array. Check that `expected` holds the case ids of 2.3, each id once. Add unit tests in
   `tests/test_corpus_runner.py` for the controller guard (design D10 item 3). A config with `workerinput` writes no
