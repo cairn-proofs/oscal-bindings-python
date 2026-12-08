@@ -28,10 +28,10 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
 
 ## 2. Query compiler
 
-- [ ] 2.1 Add `src/oscal_bindings/v1/_jsonpath.py`. It compiles a query of the forms in the design (Context fact 2),
+- [x] 2.1 Add `src/oscal_bindings/v1/_jsonpath.py`. It compiles a query of the forms in the design (Context fact 2),
   reads the first segment of a query against an array that holds one node (D2), and raises an error that names the
   entry `id` and the query for any other form. Verify with `hatch run typing` and `hatch run lint`.
-- [ ] 2.2 Add `tests/test_jsonpath.py`. Cover each form (name, index, wildcard, `..['x']`, filter with `==`, `&&`,
+- [x] 2.2 Add `tests/test_jsonpath.py`. Cover each form (name, index, wildcard, `..['x']`, filter with `==`, `&&`,
   `||`, `!`, parentheses, nested existence test, `match()`), the string escapes, the comparison of a missing member and
   of a non-string, a `null` that an existence test selects, and the rejection of a slice, `!=`, and `search()`. Add a
   test that compiles every query of the shipped manifest, and one that loads a manifest with `$[0]['props'][1:3]` and
@@ -39,12 +39,12 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
 
 ## 3. Evaluator
 
-- [ ] 3.1 Add `src/oscal_bindings/v1/_constraints.py`, as D3 to D6 state: the iterative walk with the node numbers and
+- [x] 3.1 Add `src/oscal_bindings/v1/_constraints.py`, as D3 to D6 state: the iterative walk with the node numbers and
   the name index, locations as tuples, the seven kinds, no failure from an entry that is not `reportable`, with that entry kept in the applicable set of CNS-008, the skip of
   `index` and `index-has-key` entries for an element, the skip of partial `index-has-key` entries, the I-Regexp
   rewrite, and the `SchemaValidator` per pattern. Expose one function for a document and one for an element of a
   type. Verify with `hatch run typing` and `hatch run lint`.
-- [ ] 3.2 Add `tests/test_constraints.py` with one test for each binding scenario that the corpus does not cite, with
+- [x] 3.2 Add `tests/test_constraints.py` with one test for each binding scenario that the corpus does not cite, with
   `@pytest.mark.spec(...)`: CNS-006.01, CNS-007.02, CNS-008.01 (the open entry has `reportable` false), CNS-012.01, CNS-012.02, CNS-014.02,
   CNS-015.02, CNS-023.01, CNS-026.02, CNS-026.03, CNS-026.04. Add tests for the applicable set of CNS-008, the case rule of
   CNS-025, the counts of CNS-011, the key rules of CNS-013, the key field with several values of CNS-015, the one failure for one location of CNS-017, and the
@@ -89,7 +89,7 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
   rule 4 clause that waits for #102 (a case of `check-remote-constraints` keeps its #115 rule). Update the module
   docstring. Verify with `hatch test -- tests/test_conformance.py`: each case with `expected-constraints` passes,
   except the `check-remote-constraints` cases, which stay expected failures.
-- [ ] 5.6 Remove the records of #102 from `tests/support/spec_not_applicable.py` (CNS-006.01, CNS-007.02, CNS-008.01,
+- [x] 5.6 Remove the records of #102 from `tests/support/spec_not_applicable.py` (CNS-006.01, CNS-007.02, CNS-008.01,
   CNS-012.01, CNS-012.02, CNS-014.02, CNS-015.02, CNS-023.01, CNS-026.02, CNS-026.03, CNS-026.04). Keep CNS-027.01 and
   CNS-027.02 (#115). Verify with `hatch test -- tests/test_spec_coverage.py`.
 - [ ] 5.7 Update the element sections of `docs/errors.md` and `docs/models.md` for `ValidationError.id` and the builder

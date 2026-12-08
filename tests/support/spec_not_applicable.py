@@ -125,57 +125,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "invalid."
     ),
     # -- constraint-validation ----------------------------------------------------
-    "CNS-006.01": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that two queries of one entry that select the same node "
-        "give that node once."
-    ),
-    "CNS-007.02": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that the element context queries of a type select the "
-        "context nodes of its entries."
-    ),
-    "CNS-008.01": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that an open entry lists a value that a closed entry of "
-        "the same node does not list."
-    ),
-    "CNS-012.01": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that a part with no key field value has no key."
-    ),
-    "CNS-012.02": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that a key field with a prefix drops the prefix from the "
-        "value."
-    ),
-    "CNS-014.02": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that the index of a union of nodes of two documents is "
-        "partial."
-    ),
-    "CNS-015.02": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that a reference into a leveraged system gives no failure."
-    ),
-    "CNS-023.01": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that the element context queries of an item type apply to "
-        "each item of a list."
-    ),
-    "CNS-026.02": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows the order of two locations that differ at a name segment."
-    ),
-    "CNS-026.03": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows the order of two locations with names outside the Basic "
-        "Multilingual Plane."
-    ),
-    "CNS-026.04": (
-        "KNOWN GAP #102: the binding evaluates no metaschema constraint yet, so "
-        "no test shows that a location that is a prefix of another comes first."
-    ),
     "CNS-027.01": (
         "KNOWN GAP #115: the binding runs no link query of an index entry that "
         "reads another document yet, so no test shows that the link queries of "
