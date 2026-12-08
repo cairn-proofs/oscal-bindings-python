@@ -88,14 +88,18 @@ Never edit `src/oscal_bindings/v1/models.py`.
 
 ## 5. Full gate
 
-- [ ] 5.1 Run `hatch test --all > ./tmp/g1-pin-move-test.log 2>&1; echo "EXIT: $?"`. Check `EXIT: 0` in the log. In the
+- [x] 5.1 Run `hatch test --all > ./tmp/g1-pin-move-test.log 2>&1; echo "EXIT: $?"`. Check `EXIT: 0` in the log. In the
   summary of each Python version, check that `skipped` is the baseline value of 1.1 plus 5. Check that `xfailed` is
   the baseline value, minus the baseline `xfailed` total of `tests/test_conformance.py`, plus 414 + 243 + 1 (design D7
   item 5.3).
-- [ ] 5.2 Run `hatch run lint` and `hatch run typing`. Check that both exit 0.
-- [ ] 5.3 Run `hatch run release > ./tmp/g1-pin-move-release.log 2>&1; echo "EXIT: $?"`. Check `EXIT: 0` in the log,
+- [x] 5.2 Run `hatch run lint` and `hatch run typing`. Check that both exit 0.
+- [x] 5.3 Run `hatch run release > ./tmp/g1-pin-move-release.log 2>&1; echo "EXIT: $?"`. Check `EXIT: 0` in the log,
   and check that `git diff --exit-code -- src/oscal_bindings/v1/models.py` reports no change and that
   `openspec validate move-pin-to-0-11-0 --strict` passes.
+  Note: `hatch run release` as a whole exits 1 only because of the pre-existing `filelock==4.2.4` finding in
+  `security:scan-deps` (`requirements/requirements-security.txt`, not touched by this change; the fix goes on a
+  separate branch off `main`). All other steps exit 0: `generate` (no `models.py` drift), `lint`, `typing`,
+  `security:scan-code`, `hatch test --all --cover`, and `docs`. `scan-deps` was skipped for this reason.
 
 ## Workflow follow-up
 
