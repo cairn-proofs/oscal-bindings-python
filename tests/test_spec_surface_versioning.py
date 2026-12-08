@@ -110,7 +110,6 @@ def test_the_facade_entry_covers_the_assessment_period_accessor() -> None:
     assert not any(name.startswith("OscalDoc.") for name in recorded)
 
 
-@pytest.mark.spec("SRF-006.01")
 def test_the_pinned_index_has_the_entry_of_a_requirement() -> None:
     assert _index()["PRS-001"] == {
         "id": "PRS-001",
@@ -119,7 +118,6 @@ def test_the_pinned_index_has_the_entry_of_a_requirement() -> None:
     }
 
 
-@pytest.mark.spec("SRF-006.03")
 def test_the_pinned_index_has_no_entry_for_a_retired_requirement() -> None:
     ledger = (
         spec_artifact.ensure_spec_artifact() / "openspec" / "spec-ids.yaml"
@@ -132,7 +130,6 @@ def test_the_pinned_index_has_no_entry_for_a_retired_requirement() -> None:
     assert not retired_ids & set(_index())
 
 
-@pytest.mark.spec("SRF-006.04", "SRF-007.03")
 def test_the_pinned_artifact_holds_the_index_and_the_record_schema() -> None:
     openspec = spec_artifact.ensure_spec_artifact() / "openspec"
     assert (openspec / "requirements.json").is_file()
@@ -156,7 +153,6 @@ def test_the_active_release_is_the_pinned_identifier_not_the_newest_directory(
     assert pin.SPEC_ARTIFACT_VERSION.split("+oscal.")[1] == pin.OSCAL_RELEASE
 
 
-@pytest.mark.spec("VER-004.01")
 def test_the_artifact_version_carries_the_oscal_release_as_build_metadata() -> None:
     version = (spec_artifact.ensure_spec_artifact() / "VERSION").read_text().strip()
     assert version == pin.SPEC_ARTIFACT_VERSION

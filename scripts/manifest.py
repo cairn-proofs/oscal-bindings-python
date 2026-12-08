@@ -6,7 +6,7 @@ reject an invalid manifest before it uses one string of it. ``validate_manifest`
 applies these checks in order and returns every failure:
 
 0. ``names.json`` is a JSON object with a ``format`` member, and ``format``
-   is a supported format version (NAM-021, NAM-022). A failure here stops the
+   is a supported format version (GEN-003, GEN-004). A failure here stops the
    validation: the other checks apply only to a format that this module reads.
 1. ``names.json`` conforms to ``names.schema.json`` of the same artifact. A
    failure here stops the validation, because the later checks assume the
@@ -286,8 +286,8 @@ def _cross_failures(manifest: dict[str, object], schema: object) -> list[str]:
 def _format_failure(manifest: object) -> str | None:
     """Return the format version failure of ``manifest``, or ``None``.
 
-    NAM-022: a consumer reads ``format`` before any JSON Schema check, and
-    states the unsupported value. NAM-021: a manifest that is not a JSON object,
+    GEN-003: a consumer reads ``format`` before any JSON Schema check, and
+    states the unsupported value. GEN-004: a manifest that is not a JSON object,
     or has no ``format`` member, is invalid.
     """
     if not isinstance(manifest, dict):

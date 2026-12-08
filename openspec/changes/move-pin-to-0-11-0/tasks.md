@@ -57,7 +57,7 @@ Never edit `src/oscal_bindings/v1/models.py`.
 
 ## 3. Retired identifiers and scenario coverage
 
-- [ ] 3.1 Follow each retired or moved identifier by the rules of design D4, in `tests/`, `scripts/`, `pyproject.toml`,
+- [x] 3.1 Follow each retired or moved identifier by the rules of design D4, in `tests/`, `scripts/`, `pyproject.toml`,
   `AGENTS.md`, `DEVELOPING.md`, and `.agents/summary/`. A capability name that the pinned archive lacks
   (`model-derivation`, `naming-manifest`) changes to `generated-models` (design D4 item 5). Read each test before it
   cites a replacement scenario. Build the invalid record of `test_schema_rejects_malformed_entries` from a valid
@@ -70,7 +70,7 @@ Never edit `src/oscal_bindings/v1/models.py`.
   nothing. Check with `hatch test -- tests/test_model_derivation.py tests/test_manifest.py
   tests/test_manifest_scenarios.py tests/test_hoist_names.py tests/test_spec_pin_sticker.py tests/test_traceability.py
   tests/test_spec_surface_versioning.py`.
-- [ ] 3.2 Classify each scenario that `tests/test_spec_coverage.py` reports by the four rules of design D5. Add the
+- [x] 3.2 Classify each scenario that `tests/test_spec_coverage.py` reports by the four rules of design D5. Add the
   records to `tests/support/spec_not_applicable.py`, update its docstring if needed, and add a citing test for each
   scenario of rule 2. Change `corpus_citations()` in `tests/support/spec_scenarios.py` to ignore a case that the runner
   skips for its `yaml` field, and add its unit test (design D5). Record REF-009.04, REF-006.06, REF-006.08, and

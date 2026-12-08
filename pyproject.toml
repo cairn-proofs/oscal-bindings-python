@@ -157,7 +157,7 @@ python = ["3.11", "3.12", "3.13", "3.14", "3.15"]
 addopts = ["--durations=5", "--color=yes"]
 testpaths = ["tests"]
 markers = [
-    "spec(*ids): the scenarios of the pinned spec artifact that the test covers, for example spec(\"MDL-021.03\") (issue #49)",
+    "spec(*ids): the scenarios of the pinned spec artifact that the test covers, for example spec(\"PRS-024.01\") (issue #49)",
 ]
 
 [tool.coverage.run]

@@ -1,7 +1,7 @@
 """Which scenarios of the pinned spec artifact the tests cover (issue #49).
 
 Three checks run against the pinned artifact. Each scenario is cited by a local
-test (``@pytest.mark.spec("MDL-021.03")``), cited by a corpus case, or recorded
+test (``@pytest.mark.spec("PRS-024.01")``), cited by a corpus case, or recorded
 in ``tests/support/spec_not_applicable.py`` with a reason. No citation names a
 scenario that the artifact lacks. No scenario is both recorded and cited. The
 unit tests run the same logic on made-up data, so each failure mode is shown to
@@ -10,6 +10,7 @@ fail.
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 import pytest
@@ -192,6 +193,20 @@ class TestTheScanners:
         found = sc.text_citations(tmp_path)
         assert found == {"AAA-001.01": ["src/m.py:1"]}
 
+    def test_corpus_citations_ignore_a_case_that_the_runner_skips(
+        self, tmp_path: Path
+    ) -> None:
+        cases = [
+            {"id": "x/skipped", "yaml": False, "requirements": ["AAA-001.01"]},
+            {"id": "x/run", "yaml": True, "requirements": ["AAA-001.02"]},
+            {"id": "x/plain", "requirements": ["BBB-002.01", "BBB-002"]},
+        ]
+        (tmp_path / "cases.json").write_text(json.dumps({"cases": cases}), "utf-8")
+        assert sc.corpus_citations(tmp_path) == {
+            "AAA-001.02": ["x/run"],
+            "BBB-002.01": ["x/plain"],
+        }
+
 
 @pytest.fixture(scope="module")
 def scenarios() -> dict[str, sc.Scenario]:
@@ -207,7 +222,7 @@ class TestThePinnedArtifact:
         self, scenarios: dict[str, sc.Scenario]
     ) -> None:
         capabilities = {s.capability for s in scenarios.values()}
-        assert {"model-derivation", "document-parsing", "serialization"} <= capabilities
+        assert {"generated-models", "document-parsing", "serialization"} <= capabilities
         assert all(sc.SCENARIO_ID.fullmatch(ident) for ident in scenarios)
 
     def test_every_scenario_is_covered_and_no_citation_is_stale(

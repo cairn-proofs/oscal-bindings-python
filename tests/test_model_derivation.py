@@ -1,10 +1,10 @@
-"""The type names and kinds of the models follow the model-derivation spec.
+"""The type names and kinds of the models follow the naming rules of the store.
 
 The store derives the canonical names and writes them to the naming manifest;
-the binding takes them from there (MDL-009). These tests apply the naming rules
-of the spec, as a second and independent implementation, to the schema and to
-the override data of the pinned artifact. They check that each name that the
-rules give is the name in the manifest, and that ``oscal_bindings.v1.models``
+the binding takes them from there (generated-models, GEN-005). These tests apply
+the naming rules of the store, as a second and independent implementation, to the
+schema and to the override data of the pinned artifact. They check that each name
+that the rules give is the name in the manifest, and that ``oscal_bindings.v1.models``
 holds a class of that name whose shape is the shape of the site in the schema.
 So a binding that renamed a type, kept an ordinal name, or merged two types
 would fail here.
@@ -81,7 +81,7 @@ def _merged_first_site(site: str) -> str:
 
 
 def derive(site: str) -> str:  # noqa: PLR0911 -- one return per rule
-    """The canonical name of a site, by the rules of MDL-002 to MDL-018."""
+    """The canonical name of a site, by the naming rules of the store."""
     site = _merged_first_site(site)
     if site in OVERRIDES["names"]:
         return str(OVERRIDES["names"][site])
@@ -91,10 +91,10 @@ def derive(site: str) -> str:  # noqa: PLR0911 -- one return per rule
         return f"{_pascal(body)}Document"
     if site == ROOT:
         return "OscalDocument"
-    if _is_branch(site):  # MDL-006
+    if _is_branch(site):  # a branch of a union
         return derive(site.rsplit("/", 2)[0]) + "With" + _pascal(_distinguishing(site))
     tokens = site.split("/")
-    if len(tokens) == 3:  # a definition, MDL-014 rule 1, MDL-015, MDL-005
+    if len(tokens) == 3:  # a definition
         namespace, local = tokens[2].split(":")
         if LOCAL_NAME_COUNT[local] == 1:
             return _pascal(local)
@@ -102,16 +102,16 @@ def derive(site: str) -> str:  # noqa: PLR0911 -- one return per rule
     held = site
     if BY_SITE[site]["kind"] == "enum" and re.search(r"/(anyOf|allOf)/\d+$", site):
         held = site.rsplit("/", 2)[0]
-        if len(held.split("/")) == 3:  # an enum that a definition holds, MDL-018
+        if len(held.split("/")) == 3:  # an enum that a definition holds
             return derive(held)
-    if held.endswith("/items"):  # MDL-014 rule 3
+    if held.endswith("/items"):  # the item of an array
         local = OVERRIDES["local-names"][held]
-    else:  # MDL-014 rule 2
+    else:  # a property
         local = held.rsplit("/", 1)[1]
     parent = held.rsplit("/properties/", 1)[0]
     while parent not in BY_SITE:
         parent = parent.rsplit("/", 1)[0]
-    if _is_branch(parent):  # MDL-010: the parent of a branch's child is the union
+    if _is_branch(parent):  # the parent of a branch's child is the union
         parent = parent.rsplit("/", 2)[0]
     return derive(parent) + _pascal(local)
 
@@ -168,191 +168,127 @@ _RULE_EXAMPLES = [
     pytest.param(
         f"{D}metadata:hash",
         "Hash",
-        marks=pytest.mark.spec("MDL-014.01"),
-        id="MDL-014.01-Hash",
     ),
     pytest.param(
         f"{OBSERVATION}/properties/methods/items/anyOf/1",
         "ObservationMethod",
-        marks=pytest.mark.spec("MDL-014.02"),
-        id="MDL-014.02-ObservationMethod",
     ),
     pytest.param(
         f"{D}control-common:parameter",
         "Parameter",
-        marks=pytest.mark.spec("MDL-015.01"),
-        id="MDL-015.01-Parameter",
     ),
     pytest.param(
         f"{RISK}/properties/risk-log",
         "RiskLog",
-        marks=pytest.mark.spec("MDL-017.01"),
-        id="MDL-017.01-RiskLog",
     ),
     pytest.param(
         SSP_CI,
         "SspControlImplementation",
-        marks=pytest.mark.spec("MDL-005.01"),
-        id="MDL-005.01-SspControlImplementation",
     ),
     pytest.param(
         CD_CI,
         "ComponentDefinitionControlImplementation",
-        marks=pytest.mark.spec("MDL-005.01"),
-        id="MDL-005.01-ComponentDefinitionControlImplementation",
     ),
     pytest.param(
         f"{D}ssp:status",
         "Status",
-        marks=pytest.mark.spec("MDL-005.03"),
-        id="MDL-005.03-Status",
     ),
     pytest.param(
         SC_STATUS,
         "SystemComponentStatus",
-        marks=pytest.mark.spec("MDL-005.03"),
-        id="MDL-005.03-SystemComponentStatus",
     ),
     pytest.param(
         f"{MERGE}/anyOf/0",
         "MergeWithFlat",
-        marks=pytest.mark.spec("MDL-006.01"),
-        id="MDL-006.01-MergeWithFlat",
     ),
     pytest.param(
         f"{MERGE}/anyOf/1",
         "MergeWithAsIs",
-        marks=pytest.mark.spec("MDL-006.01"),
-        id="MDL-006.01-MergeWithAsIs",
     ),
     pytest.param(
         f"{MERGE}/anyOf/2",
         "MergeWithCustom",
-        marks=pytest.mark.spec("MDL-006.01"),
-        id="MDL-006.01-MergeWithCustom",
     ),
     pytest.param(
         f"{GROUP}/anyOf/0",
         "CatalogGroupWithGroups",
-        marks=pytest.mark.spec("MDL-006.02"),
-        id="MDL-006.02-CatalogGroupWithGroups",
     ),
     pytest.param(
         f"{GROUP}/anyOf/1",
         "CatalogGroupWithControls",
-        marks=pytest.mark.spec("MDL-006.02"),
-        id="MDL-006.02-CatalogGroupWithControls",
     ),
+    pytest.param(MERGE, "Merge"),
     pytest.param(
-        MERGE, "Merge", marks=pytest.mark.spec("MDL-006.03"), id="MDL-006.03-Merge"
+        SC_STATUS,
+        "SystemComponentStatus",
     ),
     pytest.param(
         SC_STATUS,
         "SystemComponentStatus",
-        marks=pytest.mark.spec("MDL-010.01"),
-        id="MDL-010.01-SystemComponentStatus",
-    ),
-    pytest.param(
-        SC_STATUS,
-        "SystemComponentStatus",
-        marks=pytest.mark.spec("MDL-010.02"),
-        id="MDL-010.02-SystemComponentStatus",
     ),
     pytest.param(
         FT_STATUS,
         "FindingTargetStatus",
-        marks=pytest.mark.spec("MDL-010.02"),
-        id="MDL-010.02-FindingTargetStatus",
     ),
     pytest.param(
         f"{BACK_MATTER}/properties/resources/items",
         "BackMatterResource",
-        marks=pytest.mark.spec("MDL-010.03"),
-        id="MDL-010.03-BackMatterResource",
     ),
     pytest.param(
         f"{BACK_MATTER}/properties/resources/items/properties/citation",
         "BackMatterResourceCitation",
-        marks=pytest.mark.spec("MDL-010.03"),
-        id="MDL-010.03-BackMatterResourceCitation",
     ),
     pytest.param(
         f"{D}assessment-common:task/properties/timing/anyOf/0/properties/on-date",
         "TaskTimingOnDate",
-        marks=pytest.mark.spec("MDL-010.04"),
-        id="MDL-010.04-TaskTimingOnDate",
     ),
     pytest.param(
         f"{RISK}/properties/risk-log",
         "RiskLog",
-        marks=pytest.mark.spec("MDL-010.05"),
-        id="MDL-010.05-RiskLog",
     ),
     pytest.param(
         f"{RISK}/properties/risk-log/properties/entries/items",
         "RiskLogEntry",
-        marks=pytest.mark.spec("MDL-010.05"),
-        id="MDL-010.05-RiskLogEntry",
     ),
     pytest.param(
         f"{D}poam:poam-item/properties/origins/items",
         "PoamItemOrigin",
-        marks=pytest.mark.spec("MDL-010.06"),
-        id="MDL-010.06-PoamItemOrigin",
     ),
     pytest.param(
         f"{D}control-common:parameter-selection/properties/how-many/allOf/1",
         "ParameterSelectionHowMany",
-        marks=pytest.mark.spec("MDL-011.02"),
-        id="MDL-011.02-ParameterSelectionHowMany",
     ),
     pytest.param(
         f"{D}metadata:hash/properties/algorithm/anyOf/1",
         "HashAlgorithm",
-        marks=pytest.mark.spec("MDL-018.01"),
-        id="MDL-018.01-HashAlgorithm",
     ),
     pytest.param(
         f"{D}assessment-common:risk-status/anyOf/1",
         "RiskStatus",
-        marks=pytest.mark.spec("MDL-018.02"),
-        id="MDL-018.02-RiskStatus",
     ),
     pytest.param(
         f"{FT_STATUS}/properties/state/allOf/1",
         "FindingTargetStatusState",
-        marks=pytest.mark.spec("MDL-018.03"),
-        id="MDL-018.03-FindingTargetStatusState",
     ),
     pytest.param(
         f"{FT_STATUS}/properties/reason/anyOf/1",
         "FindingTargetStatusReason",
-        marks=pytest.mark.spec("MDL-018.03"),
-        id="MDL-018.03-FindingTargetStatusReason",
     ),
     pytest.param(
         f"{D}ssp:status/properties/state/allOf/1",
         "StatusState",
-        marks=pytest.mark.spec("MDL-018.04"),
-        id="MDL-018.04-StatusState",
     ),
     pytest.param(
         f"{SC_STATUS}/properties/state/allOf/1",
         "SystemComponentStatusState",
-        marks=pytest.mark.spec("MDL-018.04"),
-        id="MDL-018.04-SystemComponentStatusState",
     ),
     pytest.param(
         f"{FT_STATUS}/properties/state/allOf/1",
         "FindingTargetStatusState",
-        marks=pytest.mark.spec("MDL-018.04"),
-        id="MDL-018.04-FindingTargetStatusState",
     ),
     pytest.param(
         f"{OBSERVATION}/properties/methods/items/anyOf/1",
         "ObservationMethod",
-        marks=pytest.mark.spec("MDL-018.05"),
-        id="MDL-018.05-ObservationMethod",
     ),
 ]
 
@@ -374,14 +310,13 @@ def test_the_rules_give_the_manifest_name_of_every_site() -> None:
 
 
 def test_no_name_of_the_models_carries_an_ordinal() -> None:
-    """MDL-001: a canonical name is not a generator ordinal such as ``Model1``."""
+    """A canonical name is not a generator ordinal such as ``Model1``."""
     names = {n for n, o in vars(models).items() if isinstance(o, type)}
     # ``Base64`` is a word of OSCAL, not an ordinal.
     assert {n for n in names if re.search(r"\d$", n.replace("Base64", ""))} == set()
     assert {n for n in ENTRIES if re.search(r"\d$", n.replace("Base64", ""))} == set()
 
 
-@pytest.mark.spec("MDL-001.02")
 def test_reordered_definitions_keep_every_name() -> None:
     """The hoist names a place by its pointer, so the order of definitions is moot."""
     reordered = copy.deepcopy(SCHEMA)
@@ -395,7 +330,6 @@ def test_reordered_definitions_keep_every_name() -> None:
     }
 
 
-@pytest.mark.spec("MDL-016.01")
 def test_the_root_schema_is_oscal_document() -> None:
     assert derive(ROOT) == "OscalDocument"
     assert BY_SITE[ROOT]["name"] == "OscalDocument"
@@ -415,7 +349,6 @@ _WRAPPERS = [
 ]
 
 
-@pytest.mark.spec("MDL-002.01")
 def test_a_wrapper_is_named_from_its_body_field() -> None:
     entry = ENTRIES["SystemSecurityPlanDocument"]
     assert entry["body-field"] == "system-security-plan"
@@ -426,7 +359,6 @@ def test_a_wrapper_is_named_from_its_body_field() -> None:
     assert body.is_required()
 
 
-@pytest.mark.spec("MDL-002.02")
 def test_the_schema_directive_is_not_the_body_field() -> None:
     for name in _WRAPPERS:
         entry = ENTRIES[name]
@@ -443,7 +375,6 @@ def test_the_schema_directive_is_not_the_body_field() -> None:
         assert not fields["field_schema"].is_required()
 
 
-@pytest.mark.spec("MDL-002.03")
 def test_the_eight_wrapper_names() -> None:
     documents = {n for n, e in ENTRIES.items() if e["kind"] == "document"}
     assert documents == set(_WRAPPERS)
@@ -453,7 +384,7 @@ def test_the_eight_wrapper_names() -> None:
         assert issubclass(getattr(models, name), BaseModel)
 
 
-@pytest.mark.spec("MDL-005.02", "MDL-009.02")
+@pytest.mark.spec("GEN-005.02")
 def test_the_models_take_every_class_name_from_the_manifest() -> None:
     """A class of the models is a manifest name, and the manifest names are all there.
 
@@ -481,14 +412,13 @@ def test_the_models_take_every_class_name_from_the_manifest() -> None:
         ]
 
 
-@pytest.mark.spec("MDL-006.01", "MDL-006.02")
 def test_each_branch_is_named_from_the_union_and_its_own_property() -> None:
     """``<Union>With<Property>``, with a property that only the branch has."""
     for entry in MANIFEST["types"]:
         if entry["kind"] != "union":
             continue
         for variant in entry["variants"]:
-            if any(  # a pinned override name takes precedence (MDL-006.02)
+            if any(  # a pinned override name takes precedence
                 site in OVERRIDES["names"] for site in ENTRIES[variant["type"]]["sites"]
             ):
                 continue
@@ -503,7 +433,6 @@ def test_each_branch_is_named_from_the_union_and_its_own_property() -> None:
                     assert other["property"] not in _aliases(cls)
 
 
-@pytest.mark.spec("MDL-006.03")
 def test_a_union_is_named_from_its_place_and_each_branch_starts_with_it() -> None:
     entry = ENTRIES["Merge"]
     assert entry["sites"] == [MERGE]
@@ -515,7 +444,7 @@ def test_a_union_is_named_from_its_place_and_each_branch_starts_with_it() -> Non
     assert all(v["type"].startswith("Merge") for v in entry["variants"])
 
 
-@pytest.mark.spec("MDL-003.01")
+@pytest.mark.spec("GEN-006.01")
 def test_a_scalar_wrapper_is_a_constrained_value_not_an_object() -> None:
     """``LocationUuid`` is an annotated ``str``; no scalar alias is a model class."""
     alias = models.LocationUuid
@@ -537,7 +466,7 @@ def test_a_scalar_wrapper_is_a_constrained_value_not_an_object() -> None:
     assert set(scalar_models) <= {"OscalDocument", "MappingCollectionMappings"}
 
 
-@pytest.mark.spec("MDL-003.02", "MDL-012.01")
+@pytest.mark.spec("GEN-006.02")
 def test_preserved_wrappers_stay_root_models_and_one_or_many_has_its_item() -> None:
     """Only the document union and the single-or-many type are root models."""
     root_models = {
@@ -564,7 +493,6 @@ def test_preserved_wrappers_stay_root_models_and_one_or_many_has_its_item() -> N
     assert ENTRIES["Mapping"]["kind"] == "object"
 
 
-@pytest.mark.spec("MDL-013.01")
 def test_a_shared_type_is_one_canonical_type() -> None:
     """Each document type holds the one ``Metadata`` class, not a copy of its own."""
     assert ENTRIES["Metadata"]["sites"] == [f"{D}metadata:metadata"]
@@ -584,7 +512,6 @@ def test_a_shared_type_is_one_canonical_type() -> None:
     assert {n for n in vars(models) if n.endswith("Metadata")} == {"Metadata"}
 
 
-@pytest.mark.spec("MDL-013.02", "MDL-020.01")
 def test_same_local_name_and_other_structure_are_two_types_and_no_merge() -> None:
     ssp, component = (
         ENTRIES["SspControlImplementation"],
@@ -604,7 +531,6 @@ def test_same_local_name_and_other_structure_are_two_types_and_no_merge() -> Non
     assert not hasattr(models, "ControlImplementation")
 
 
-@pytest.mark.spec("MDL-013.03")
 def test_copies_in_union_branches_are_one_type_with_both_places() -> None:
     entry = ENTRIES["MetadataPartyExternalId"]
     party = f"{D}metadata:metadata/properties/parties/items"
@@ -612,7 +538,7 @@ def test_copies_in_union_branches_are_one_type_with_both_places() -> None:
         f"{party}/anyOf/0/properties/external-ids/items",
         f"{party}/anyOf/1/properties/external-ids/items",
     ]
-    # The two places differ only in the index of a union branch (MDL-013 rule 1)
+    # The two places differ only in the index of a union branch
     first, second = entry["sites"]
     assert first.replace("/anyOf/0/", "/anyOf/#/") == second.replace(
         "/anyOf/1/", "/anyOf/#/"
@@ -626,7 +552,6 @@ def test_copies_in_union_branches_are_one_type_with_both_places() -> None:
     ]
 
 
-@pytest.mark.spec("MDL-013.04")
 def test_equal_enum_values_at_unrelated_places_do_not_merge() -> None:
     """Two enum sites with equal values stay two types without an explicit merge."""
     first = ENTRIES["HashAlgorithm"]["sites"][0]
@@ -648,7 +573,6 @@ def test_equal_enum_values_at_unrelated_places_do_not_merge() -> None:
     assert len(by_name) == 44
 
 
-@pytest.mark.spec("MDL-019.01")
 def test_identical_places_merge_into_one_type_with_both_places() -> None:
     """Each explicit merge of the overrides is one type with all its places.
 
@@ -671,7 +595,6 @@ def test_identical_places_merge_into_one_type_with_both_places() -> None:
     assert all(body == stripped[0] for body in stripped)
 
 
-@pytest.mark.spec("MDL-011.03")
 def test_an_open_enum_is_marked_open_and_accepts_other_values() -> None:
     entry = ENTRIES["HashAlgorithm"]
     assert entry["closed"] is False
