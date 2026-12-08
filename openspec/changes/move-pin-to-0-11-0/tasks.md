@@ -80,7 +80,7 @@ Never edit `src/oscal_bindings/v1/models.py`.
 
 ## 4. PRS-024
 
-- [ ] 4.1 Add the test of design D11 to `tests/test_parser.py`, with a name that holds `prs_024`. Break the behavior
+- [x] 4.1 Add the test of design D11 to `tests/test_parser.py`, with a name that holds `prs_024`. Break the behavior
   in a scratch copy (a group type that requires `groups`) and check that both assertions of the test fail. Check with
   `hatch test -- tests/test_parser.py -k prs_024`, and check that the corpus case
   `round-trip/group-without-distinguishing-property` passes in `hatch test -- tests/test_conformance.py`.
