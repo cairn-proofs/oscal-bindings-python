@@ -128,9 +128,18 @@ Alternative: skip the test. Rejected. A skipped check is not a pass, and a skip 
    the sentence only gave the source of a rule, the sentence loses the identifier and keeps its meaning. The examples
    `MDL-021.03` in `pyproject.toml`, `AGENTS.md`, and the docstrings of `tests/support/spec_scenarios.py` and
    `tests/test_spec_coverage.py` become `PRS-024.01`.
+   A capability name of the earlier archive that the pinned archive lacks changes the same way. These names are
+   `model-derivation` and `naming-manifest`. The replacement is `generated-models`. The places are the assertion of
+   `test_the_artifact_scenarios_are_read` in `tests/test_spec_coverage.py` (the set of capabilities that it requires),
+   and the docstrings of `tests/test_traceability.py`, `tests/test_manifest.py`, `tests/test_manifest_scenarios.py`, and
+   `tests/test_model_derivation.py`. The section comments of the removed entries of
+   `tests/support/spec_not_applicable.py` go with them (item 6).
 6. `tests/support/spec_not_applicable.py` loses each entry whose identifier is not a scenario of the pinned archive.
-7. `tests/test_spec_coverage.py` is the check. It reports a citation of a scenario that the archive lacks, in a test, in
-   the record, and in the text of the repository.
+7. `tests/test_spec_coverage.py` is the check for a scenario identifier. It reports a citation of a scenario that the
+   archive lacks, in a test, in the record, and in the text of the repository. It reads scenario tokens only
+   (`NNN-000.00`), so it does not see a retired requirement identifier such as `SRF-007`. A text search finds those
+   (tasks 3.1). The only accepted hits are the two fixtures that name `MDL-004` as a retired identifier on purpose.
+   `openspec/traceability.json` has no hit, because its entries cite live requirements only.
 
 Alternative: delete the tests that cited retired requirements, because the store now implements them. Rejected. The
 tests check the generated models and the manifest guards of this binding, and `GEN-001` to `GEN-006` still bind it.
@@ -221,12 +230,17 @@ change, and a corpus case with an unknown operation would fail the guard.
    It therefore gets #115, the later one.
 3. A case that the runner skips because of its `yaml` field has no rule.
 4. The rules read corpus fields only. The existing check that a rule names a case of the pinned corpus stays.
-5. The expected result of `hatch test -- tests/test_conformance.py`, computed from the corpus, is:
-   1. `test_case`: 546 items, 5 skipped, 414 expected failures (243 for #102, 58 for #113, 102 for #114, 11 for #115),
-      and 127 passes.
-   2. `test_case_detail`: 243 items, all expected failures for #102. The 7 `check-remote-constraints` cases with
-      `expected-constraints` are not items of this test (D6 item 8).
-   The apply task checks these numbers. A difference points to a rule that is wrong.
+5. The expected result, computed from the corpus, is:
+   1. `hatch test -- tests/test_conformance.py::test_case` selects only that test. Its summary line is 546 items, 5
+      skipped, 414 expected failures (243 for #102, 58 for #113, 102 for #114, 11 for #115), and 127 passes.
+   2. `hatch test -- tests/test_conformance.py::test_case_detail` selects only that test. Its summary line is 243 items,
+      all expected failures for #102. The 7 `check-remote-constraints` cases with `expected-constraints` are not items
+      of this test (D6 item 8).
+   3. The summary of the whole run (`hatch test --all`, one summary for each Python version) has these totals:
+      `skipped` is the baseline value plus 5, and `xfailed` is the baseline value, minus the expected failures of
+      `tests/test_conformance.py` in the baseline, plus 414 + 243 + 1 (the `+ 1` is the strict expected failure of
+      `test_record_conforms_to_store_schema`, D3 item 2). The baseline is the run of task 1.1 before the pin move.
+   The apply tasks check these numbers. A difference points to a rule that is wrong.
 
 ### D8: The category test allows the three categories that no class maps yet
 
@@ -254,11 +268,15 @@ Alternative: map the three names to a placeholder class. Rejected. It adds code 
    and `expected` at the end of the session. Both are sorted arrays of case ids.
 2. A case is `expected` when one of its tests ends as a strict expected failure. A case is `failed` when one of its
    tests fails, which includes an unexpected pass of a strict expected failure. A skipped case is in neither array.
-3. The hook runs in the process that receives the reports, so it works with a parallel run.
+3. `hatch test` runs pytest-xdist (`parallel = true`), and a worker also runs the hook for the end of the session. The
+   hook writes the file only in the controller process, that is, when `config` has no `workerinput` attribute. The
+   controller receives the reports of all workers. A worker writes nothing, so it cannot leave a partial file. The unit
+   tests of item 5 cover both branches: a config with `workerinput` writes no file, and a config without it writes the
+   file.
 4. The format of the file is the input of the binding checker (`--write --results <file>`) that
    [#103](https://github.com/cairn-proofs/oscal-bindings-python/issues/103) installs. This change does not write the
    record member `corpus`.
-5. Unit tests give the writer synthetic outcomes.
+5. Unit tests give the writer synthetic outcomes, and they cover the controller guard of item 3.
 
 ### D11: PRS-024 gets a test, and a post-processor change only if the corpus case fails
 
