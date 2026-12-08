@@ -18,7 +18,7 @@ Each such failure names the issue that implements it.
 
 ## What Changes
 
-1. Verify the archive with the four checks of "Verify a release" in the store README.
+1. Check the archive with the four release checks of the store README.
    Then move `SPEC_ARTIFACT_VERSION` and `SPEC_ARTIFACT_SHA256` in `scripts/spec_artifact.py` to
    `0.11.0+oscal.1.2.3` and `a6daf77513360edb80389f087bc2589fe82486b0e8ef20f901119b404cd7a268`.
    Update `spec-pin.json`, the pin assertions, and each mention of the old pin in the documents.
@@ -52,8 +52,14 @@ Out of scope:
    [#114](https://github.com/cairn-proofs/oscal-bindings-python/issues/114),
    [#115](https://github.com/cairn-proofs/oscal-bindings-python/issues/115), and
    [#102](https://github.com/cairn-proofs/oscal-bindings-python/issues/102) own them.
-4. The email address rule of [#104](https://github.com/cairn-proofs/oscal-bindings-python/issues/104).
-5. A package release.
+4. The record member `corpus` (`cases`, `failed`, and `expected`) and the check that the expected failures equal the
+   count of the record. They are scope item 5 and acceptance item 2 of
+   [#112](https://github.com/cairn-proofs/oscal-bindings-python/issues/112).
+   Issue [#103](https://github.com/cairn-proofs/oscal-bindings-python/issues/103) owns them, because the format 2
+   record and its checker come with that issue. This change writes only the results file. The pull request refers to
+   #112 and does not close it.
+5. The email address rule of [#104](https://github.com/cairn-proofs/oscal-bindings-python/issues/104).
+6. A package release.
 
 ## Capabilities
 
@@ -69,7 +75,7 @@ runner. It adds no binding-local requirement and changes no binding-local requir
 
 The change relies on these requirements of the pinned contract:
 
-1. VER-005: the binding pins the spec artifact and verifies its hash.
+1. VER-005: the binding pins the spec artifact and checks its hash.
 2. VER-007: the binding keeps its own expected conformance failures.
 3. PRS-024 and PRS-014: an object without a distinguishing property parses and names no branch.
 4. SRF-003 and SRF-004: the record cites requirements that resolve in the requirement index.
@@ -81,9 +87,10 @@ The change relies on these requirements of the pinned contract:
 2. Runner and expected failures: `tests/test_conformance.py`, `tests/conftest.py`, `tests/support/expected_failures.py`,
    a new helper module under `tests/support/`, and the new `tests/test_corpus_runner.py`.
 3. Identifiers and scenario coverage: the tests and scripts that cite a retired identifier,
-   `tests/support/spec_not_applicable.py`, and `tests/test_spec_coverage.py`.
+   `tests/support/spec_not_applicable.py`, `tests/test_spec_coverage.py`, and `tests/support/spec_scenarios.py`.
+   The last one stops counting a corpus case that the runner skips for its `yaml` field.
 4. Parser test: `tests/test_parser.py`.
 5. Documents: `AGENTS.md`, `DEVELOPING.md`, `pyproject.toml` (one marker description), and `.agents/summary/`.
 6. Dependencies: no change.
-7. Generated models: no change. The CI drift check verifies this.
+7. Generated models: no change. The CI drift check checks this.
 8. Public API: no change.
