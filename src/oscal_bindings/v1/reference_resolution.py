@@ -483,7 +483,10 @@ def _check_hashes(rlink: BackMatterResourceRlink, content: bytes) -> None:
         if algorithm is None:
             continue
         digest = hashlib.new(algorithm, content).hexdigest()
-        if not hmac.compare_digest(digest, hash_value.value.lower()):
+        expected = hash_value.value.lower()
+        # Compare bytes: `compare_digest` rejects a str with a non-ASCII
+        # character, which a directly constructed model can hold.
+        if not hmac.compare_digest(digest.encode(), expected.encode()):
             msg = (
                 f"hash {hash_value.algorithm!s} does not match the content of "
                 f"{rlink.href!r}"
@@ -627,6 +630,7 @@ def resolve_import(
         for resolver content, or the source base URI for base64 content.
 
     Raises:
+        TypeError: `document` is not an `OscalDocument` or a typed wrapper.
         OscalReferenceError: The base URI or reference is invalid, or a
             resource has no readable candidate.
         OscalDocumentTypeMismatchError: The target document type is not allowed.
@@ -669,6 +673,7 @@ def resolve_link(document: _Document, reference: str) -> BackMatterResource:
         The first `BackMatterResource` whose `uuid` equals the fragment text.
 
     Raises:
+        TypeError: `document` is not an `OscalDocument` or a typed wrapper.
         OscalAccessError: The location is not a selected back-matter link.
         FileNotFoundError: No resource has the UUID named by the link.
     """
@@ -709,6 +714,7 @@ def resolve_document_link(
         The parsed system security plan and its base URI.
 
     Raises:
+        TypeError: `document` is not an `OscalDocument` or a typed wrapper.
         OscalReferenceError: The base URI is invalid, or a relative reference
             has no base URI.
         OscalAccessError: The location is not a leveraged-authorization link
