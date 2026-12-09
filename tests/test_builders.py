@@ -25,6 +25,9 @@ UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 )
 DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+# The constraint manifest requires 96 digits for SHA-384 and 128 for SHA-512.
+DIGEST_384 = DIGEST + "0" * 32
+DIGEST_512 = DIGEST * 2
 
 
 class TestMakeHash:
@@ -35,11 +38,11 @@ class TestMakeHash:
         assert h.value == DIGEST
 
     def test_algorithm_by_enum(self):
-        h = make_hash(DIGEST, algorithm=HashAlgorithm.SHA_512)
+        h = make_hash(DIGEST_512, algorithm=HashAlgorithm.SHA_512)
         assert h.algorithm == HashAlgorithm.SHA_512
 
     def test_algorithm_by_string(self):
-        h = make_hash(DIGEST, algorithm="SHA-384")
+        h = make_hash(DIGEST_384, algorithm="SHA-384")
         assert h.algorithm == HashAlgorithm.SHA_384
 
     def test_algorithm_string_equals_enum(self):

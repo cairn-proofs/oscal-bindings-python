@@ -36,6 +36,52 @@ json.dumps(e.errors, default=repr)
 
 An entry for a [resource limit](limits.md) has `input` `None`.
 
+## Constraint failures
+
+A document can conform to the OSCAL JSON Schema and still break a rule that the schema cannot state, for example a SHA-256 hash value of 63 digits, or a control property with a name that OSCAL does not define. The binding checks these rules with the constraint manifest of the pinned spec artifact, after the schema check succeeds. The manifest ships in the package, so the check needs no network and no other file.
+
+A document that fails the manifest raises `OscalParseError`. Its `errors` hold one entry for each failure, and the entry has these keys:
+
+| Key | Value |
+|---|---|
+| `type` | `constraint_failure` |
+| `id` | The `id` of the manifest entry that fails, for example `oscal-control-prop-name` |
+| `location` | The Normalized Path of the failing node, for example `$['catalog']['controls'][0]['props'][0]['name']` |
+| `msg` | A message that names the `id` |
+| `input` | The value of the failing node, or `OscalParseError.OMITTED_INPUT` for an object or an array |
+
+An entry for a schema failure or for a limit has no key `id`. A document that fails the schema gives schema entries only, and no constraint entry. The entries are in the order of their locations. Entries at one location are in the order of the manifest, and one location can have several entries. The message of the error is `Failed to parse OSCAL document: <n> validation error(s)`, where `<n>` is the number of entries. The rules hold for the JSON and the YAML parse operations alike, and for the typed parsers and `OscalDoc`. A YAML input with a scalar that matches no grammar (see [YAML](yaml.md)) gets its YAML entries and its schema entries, and no constraint entry.
+
+```python
+try:
+    parse_oscal(text)
+except OscalParseError as e:
+    for entry in e.errors:
+        if entry["type"] == "constraint_failure":
+            print(entry["id"], entry["location"])
+```
+
+`validate_oscal` returns `False` for such a document and raises no error.
+
+### Elements
+
+`validate_element` applies the same manifest to an element that conforms to the schema. A failure of a constraint has the attribute `id`, the `id` of the manifest entry, and its `location` starts with `$[0]`, the position of the element in an array that holds only the element. A failure of the schema has `id` `None`, and an element that fails the schema has no constraint failure. For an element that is a list of items (the type `mapping-collection-mappings`), the location of a failure in item `k` is `$[0][k]` followed by the path in that item.
+
+```python
+from oscal_bindings import validate_element
+
+result = validate_element({"algorithm": "SHA-256", "value": "a" * 63}, "hash")
+result.valid                      # False
+result.errors[0].id               # 'oscal-check-hash-length-SHA2-3-256'
+result.errors[0].location         # "$[0]['value']"
+```
+
+An element holds no document, so the entries that look up a key in a document (`index` and `index-has-key` in the manifest) are not applied to it. A reference that no element defines is valid in an element.
+
+`make_hash`, `make_rlink`, and `make_resource` check the element that they build in the same way and raise `OscalBuilderError` for each failure (see [Building and serializing models](models.md)).
+
+**Breaking change:** earlier releases accepted a document that conforms to the schema and fails the constraint manifest. Now `parse_oscal`, `parse_oscal_file`, the typed parsers, the YAML parsers, `OscalDoc.from_json`, and `OscalDoc.from_file` raise `OscalParseError` for it, and `validate_oscal` returns `False`. There is no switch to turn the check off. The rules that read another document (a `provided-by` link into a leveraged system) are not applied.
+
 ## Error categories
 
 A typed parser (JSON or YAML) raises `OscalDocumentTypeMismatchError` for a document of another type. It is a subclass of `OscalParseError`, so `except OscalParseError` also catches it. `validate_element` raises `OscalUnknownElementTypeError` for an element type that the library does not recognize. That error is a category of its own, outside the parse errors. `validate_element` raises `OscalLimitExceededError` for an element over the [element depth limit](limits.md#element-validation). That error is a category of its own too, and its `limit` is `element_depth`. A file-path parse raises `FileNotFoundError` when no file can exist at the path, and `OscalReadError` for each other read failure (a directory, a permission failure, a loop of symbolic links). `OscalReadError` is a subclass of `OSError`, not of `OscalParseError` or of `FileNotFoundError`, so `except OSError` catches both file categories and `except OscalParseError` catches neither. Test the category of an error with `isinstance`.

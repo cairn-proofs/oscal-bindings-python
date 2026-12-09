@@ -79,9 +79,6 @@ tokens = st.builds(
     st.text(alphabet=_TOKEN_REST, max_size=20),
 )
 
-#: Hex-encoded digests.
-hex_digests = st.text(alphabet="0123456789abcdef", min_size=1, max_size=128)
-
 #: `HashAlgorithm` enum members.
 algorithm_members = st.sampled_from(list(HashAlgorithm))
 
@@ -136,8 +133,33 @@ def _alias_dict(
 # Model-instance strategies (used as nested builder arguments)
 # ---------------------------------------------------------------------------
 
+#: The number of hexadecimal digits that the constraint manifest requires for the
+#: value of a hash with each algorithm (`oscal-check-hash-length-*`).
+_DIGEST_LENGTHS = {
+    HashAlgorithm.SHA_224: 56,
+    HashAlgorithm.SHA3_224: 56,
+    HashAlgorithm.SHA_256: 64,
+    HashAlgorithm.SHA3_256: 64,
+    HashAlgorithm.SHA_384: 96,
+    HashAlgorithm.SHA3_384: 96,
+    HashAlgorithm.SHA_512: 128,
+    HashAlgorithm.SHA3_512: 128,
+}
+
+
+def hex_digests(algorithm: HashAlgorithm) -> st.SearchStrategy[str]:
+    """Hex-encoded digests of the length that ``algorithm`` requires."""
+    size = _DIGEST_LENGTHS[algorithm]
+    return st.text(alphabet="0123456789abcdef", min_size=size, max_size=size)
+
+
+#: A `HashAlgorithm` member with a digest that meets the constraint manifest.
+hash_pairs = algorithm_members.flatmap(
+    lambda algorithm: hex_digests(algorithm).map(lambda value: (algorithm, value))
+)
+
 #: `Hash` instances.
-hash_models = st.builds(Hash, algorithm=algorithm_members, value=hex_digests)
+hash_models = hash_pairs.map(lambda pair: Hash(algorithm=pair[0], value=pair[1]))
 
 #: `BackMatterResourceRlink` instances, validated from alias-keyed dicts
 #: (``model_validate`` is alias-only; only the constructor accepts field names like
@@ -169,9 +191,17 @@ def hash_strategy() -> st.SearchStrategy[dict[str, Any]]:
     """Kwargs for `make_hash`: ``value`` always, ``algorithm`` optionally.
 
     ``algorithm`` is a `HashAlgorithm` member or its string value; omitting it
-    exercises the builder's SHA-256 default.
+    exercises the builder's SHA-256 default. The value has the number of digits
+    that the constraint manifest requires for the algorithm.
     """
-    return _alias_dict({"value": hex_digests}, {"algorithm": algorithms})
+    omitted = hex_digests(HashAlgorithm.SHA_256).map(lambda value: {"value": value})
+    given = st.tuples(hash_pairs, st.booleans()).map(
+        lambda drawn: {
+            "value": drawn[0][1],
+            "algorithm": drawn[0][0] if drawn[1] else drawn[0][0].value,
+        }
+    )
+    return omitted | given
 
 
 def rlink_strategy() -> st.SearchStrategy[dict[str, Any]]:
@@ -190,11 +220,17 @@ def rlink_strategy() -> st.SearchStrategy[dict[str, Any]]:
     )
 
 
+def _rlink_target(rlink: BackMatterResourceRlink) -> tuple[str, str | None]:
+    """The target of an rlink: the manifest allows each target once in a resource."""
+    return (str(rlink.href), rlink.media_type)
+
+
 def resource_strategy() -> st.SearchStrategy[dict[str, Any]]:
     """Kwargs for `make_resource`; every key is optional.
 
     ``title`` is single-line; ``rlinks``/``document_ids`` are non-empty lists
-    of model instances (the model requires ``min_length=1``); ``uuid`` is a
+    of model instances (the model requires ``min_length=1``), and the rlinks have
+    distinct targets (``oscal-unique-resource-rlink-href``); ``uuid`` is a
     v4/v5 UUID string. Omitting ``uuid`` exercises the builder's UUID4
     default.
     """
@@ -203,7 +239,9 @@ def resource_strategy() -> st.SearchStrategy[dict[str, Any]]:
         {
             "title": trimmed_text,
             "description": trimmed_text,
-            "rlinks": st.lists(rlink_models, min_size=1, max_size=3),
+            "rlinks": st.lists(
+                rlink_models, min_size=1, max_size=3, unique_by=_rlink_target
+            ),
             "uuid": uuids,
             "document_ids": st.lists(document_id_models, min_size=1, max_size=3),
         },
@@ -240,7 +278,7 @@ _FieldStrategy = st.SearchStrategy[dict[str, Any]]
 _LEAF_FIELD_STRATEGIES: dict[str, tuple[type[Any], _FieldStrategy]] = {
     "hash": (
         Hash,
-        _alias_dict({"algorithm": algorithm_members, "value": hex_digests}),
+        hash_pairs.map(lambda pair: {"algorithm": pair[0], "value": pair[1]}),
     ),
     "back-matter-resource-rlink": (
         BackMatterResourceRlink,

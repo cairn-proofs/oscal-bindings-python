@@ -40,8 +40,8 @@ from support.model_instances import (
     kwargs_by_name,
     synthesize_instance,
 )
+from support.schema_parse import parse_schema_only
 
-from oscal_bindings import parse_oscal
 from oscal_bindings.v1 import models
 from oscal_bindings.v1._base import (
     DOCUMENT_TYPE_ERROR,
@@ -162,7 +162,9 @@ def harvest(nist_docs: list[CorpusDoc], aws_docs: list[CorpusDoc]) -> Harvest:
     # xdist worker. No class loses its corpus instance without them.
     docs = [d for d in (*nist_docs, *aws_docs) if len(d.raw_bytes) <= 1_000_000]
     assert docs, "NIST/AWS corpus is empty; cannot harvest instances"
-    instances, field_values = harvest_instances(parse_oscal(d.raw_bytes) for d in docs)
+    instances, field_values = harvest_instances(
+        parse_schema_only(d.raw_bytes) for d in docs
+    )
     synthesized: set[ModelCls] = set()
     for cls in OBJECT_MODELS:
         if cls.__name__ in UNCOVERED_CLASSES:
@@ -559,7 +561,7 @@ def sample_docs(
         if have is None or len(doc.raw_bytes) < len(have.raw_bytes):
             smallest[doc.root_key] = doc
     assert len(smallest) >= 7, f"expected 7+ document types, got {sorted(smallest)}"
-    return [parse_oscal(d.raw_bytes) for d in smallest.values()]
+    return [parse_schema_only(d.raw_bytes) for d in smallest.values()]
 
 
 COPIERS = {

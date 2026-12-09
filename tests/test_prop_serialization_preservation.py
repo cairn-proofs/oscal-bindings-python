@@ -52,6 +52,7 @@ from strategies import (
     rlink_strategy,
     uuids,
 )
+from support.schema_parse import parse_schema_only
 from support.scripts import load_script
 from support.spec_artifact import ensure_spec_artifact
 
@@ -203,7 +204,7 @@ def _walk(
 
 @functools.cache
 def _sites(raw_bytes: bytes) -> DocSites:
-    doc = parse_oscal(raw_bytes)
+    doc = parse_schema_only(raw_bytes)
     objects: list[ObjectSite] = []
     by_depth: dict[int, list[AliasSite]] = {}
     for site in _walk(doc, json.loads(raw_bytes), ()):

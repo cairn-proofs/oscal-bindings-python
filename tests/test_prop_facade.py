@@ -13,8 +13,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from support.corpus import CorpusDoc
+from support.schema_parse import parse_schema_only
 
-from oscal_bindings import OscalAccessError, OscalDoc, parse_oscal
+from oscal_bindings import OscalAccessError, OscalDoc
 from oscal_bindings.models import Metadata, OscalDocument
 
 _PARSED: dict[tuple[str, str], OscalDocument] = {}
@@ -24,7 +25,7 @@ def _facade(doc: CorpusDoc) -> OscalDoc:
     """Wrap the (cached) parse of ``doc`` in ``OscalDoc``."""
     key = (doc.corpus_name, doc.rel_path)
     if key not in _PARSED:
-        _PARSED[key] = parse_oscal(doc.raw_bytes)
+        _PARSED[key] = parse_schema_only(doc.raw_bytes)
     return OscalDoc(_PARSED[key])
 
 

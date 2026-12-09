@@ -54,45 +54,45 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
 
 ## 4. Document operations
 
-- [ ] 4.1 Hook the evaluator into `_parse_json` and `validate_oscal` in `v1/parser.py` as D7 states, with the entry
+- [x] 4.1 Hook the evaluator into `_parse_json` and `validate_oscal` in `v1/parser.py` as D7 states, with the entry
   shape of D8 (`type`, `location`, `msg`, `input`, `id`). Update the docstrings of `OscalParseError`, `parse_oscal`,
   and `validate_oscal`. Verify with `hatch test -- tests/test_parser.py tests/test_yaml_io.py`.
-- [ ] 4.2 Add `tests/test_constraint_failures.py` for the scenarios of the spec `constraint-failure-fields` for parse
+- [x] 4.2 Add `tests/test_constraint_failures.py` for the scenarios of the spec `constraint-failure-fields` for parse
   errors: the entry keys, a YAML input, no `id` on a schema entry, the count in the message, the `input` rule, and the
   order of the entries, and that `msg` contains the `id`. Add tests for PRS-015.02 and PRS-015.03 (a schema-invalid document gives schema entries only,
   `validate_oscal` returns false for a constraint failure). Add a test that a YAML input with a boolean grammar failure and a rejected property name gives the YAML and schema
   entries and no constraint entry. Verify with
   `hatch test -- tests/test_constraint_failures.py`.
-- [ ] 4.3 Add `PRS-015` to the record of `validate_oscal` in `openspec/traceability.json`. Verify with
+- [x] 4.3 Add `PRS-015` to the record of `validate_oscal` in `openspec/traceability.json`. Verify with
   `hatch test -- tests/test_traceability.py`.
-- [ ] 4.4 Update `docs/errors.md` and `docs/parsing.md`: the `id` key, the entry `type`, and a **Breaking change** note
+- [x] 4.4 Update `docs/errors.md` and `docs/parsing.md`: the `id` key, the entry `type`, and a **Breaking change** note
   that a document that fails a constraint raises `OscalParseError`. Verify with
   `hatch test -- tests/test_docstring_markup.py` and a read of the two pages.
 
 ## 5. Element operations
 
-- [ ] 5.1 Update the tests and strategies that the constraints break, as D9a states: `hex_digests` in
+- [x] 5.1 Update the tests and strategies that the constraints break, as D9a states: `hex_digests` in
   `tests/strategies.py` (used by `hash_strategy` and the leaf strategy `"hash"`), the rlink lists of `resource_strategy`,
   and `DIGEST` in `tests/test_builders.py:38,42`. Verify with
   `hatch test -- tests/test_builders.py tests/test_prop_builders.py tests/test_prop_validate_element.py tests/test_prop_serialization_preservation.py`.
-- [ ] 5.2 Add the field `id: str | None = None` to `ValidationError` in `extensions/validate_element.py`. Evaluate the
+- [x] 5.2 Add the field `id: str | None = None` to `ValidationError` in `extensions/validate_element.py`. Evaluate the
   dumped value after the schema validation succeeds, with the item type for a `single-or-many` element, as D7 states.
   Update the docstring. Verify with `hatch test -- tests/test_validate_element.py tests/test_prop_validate_element.py`.
-- [ ] 5.3 Evaluate the built model in `make_hash`, `make_rlink`, and `make_resource`, as D7 and D8 state, and raise
+- [x] 5.3 Evaluate the built model in `make_hash`, `make_rlink`, and `make_resource`, as D7 and D8 state, and raise
   `OscalBuilderError` with the constraint entries. Update the docstrings. Verify with
   `hatch test -- tests/test_builders.py tests/test_prop_builders.py`.
-- [ ] 5.4 Extend `tests/test_constraint_failures.py` for the element and builder scenarios of the spec
+- [x] 5.4 Extend `tests/test_constraint_failures.py` for the element and builder scenarios of the spec
   `constraint-failure-fields` (the hash, the schema failure, the item of a list, the unresolved reference, the two
   rlinks). Add a test that each element context key of the manifest is a supported element type. Verify with
   `hatch test -- tests/test_constraint_failures.py`.
-- [ ] 5.5 Remove rule 1 and the constant `CONSTRAINTS_ISSUE` from `tests/support/expected_failures.py`, and the
+- [x] 5.5 Remove rule 1 and the constant `CONSTRAINTS_ISSUE` from `tests/support/expected_failures.py`, and the
   rule 4 clause that waits for #102 (a case of `check-remote-constraints` keeps its #115 rule). Update the module
   docstring. Verify with `hatch test -- tests/test_conformance.py`: each case with `expected-constraints` passes,
   except the `check-remote-constraints` cases, which stay expected failures.
 - [x] 5.6 Remove the records of #102 from `tests/support/spec_not_applicable.py` (CNS-006.01, CNS-007.02, CNS-008.01,
   CNS-012.01, CNS-012.02, CNS-014.02, CNS-015.02, CNS-023.01, CNS-026.02, CNS-026.03, CNS-026.04). Keep CNS-027.01 and
   CNS-027.02 (#115). Verify with `hatch test -- tests/test_spec_coverage.py`.
-- [ ] 5.7 Update the element sections of `docs/errors.md` and `docs/models.md` for `ValidationError.id` and the builder
+- [x] 5.7 Update the element sections of `docs/errors.md` and `docs/models.md` for `ValidationError.id` and the builder
   entries. Verify with a read of the pages and `hatch run docs`.
 
 ## 6. Oracle and performance

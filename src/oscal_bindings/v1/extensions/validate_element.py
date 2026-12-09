@@ -4,14 +4,15 @@ import re
 import types
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, get_args, get_origin
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field, RootModel, TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
 import oscal_bindings.v1.models as _models
 from oscal_bindings.v1._branches import select_branch_errors
-from oscal_bindings.v1._locations import locate_faults
+from oscal_bindings.v1._constraints import Failure, check_element, failure_message
+from oscal_bindings.v1._locations import locate_faults, normalized_path
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -60,10 +61,18 @@ class ValidationError:
             index, such as ``$[0][1]``. For a missing member or an unknown
             member it is the path of the object that holds the member.
         message: The message of the failure.
+        id: The `id` of the manifest entry that fails, for a failure of a
+            constraint of the manifest (the rules that the schema cannot state,
+            such as the length of a hash value). It is `None` for a failure of
+            the schema. An element that fails the schema has no constraint
+            failure. The `index` and `index-has-key` entries of the manifest
+            are not applied to an element, because an element holds no
+            document.
     """
 
     location: str
     message: str
+    id: str | None = None
 
 
 @dataclass
@@ -143,6 +152,65 @@ def _validator(element_type: str) -> Callable[[Any], object]:
     return adapter.validate_python
 
 
+def _item_element_type(element_type: str) -> str | None:
+    """Return the item type of a `single-or-many` element type, else `None`.
+
+    Such a type is a root model of one item or a list of items. Its element
+    queries are those of its item type (CNS-023). The item type is the model
+    class of the root union, so no name is written by hand.
+    """
+    target = _ELEMENT_MAP[element_type]
+    if not (isinstance(target, type) and issubclass(target, RootModel)):
+        return None
+    args = get_args(target.model_fields["root"].annotation)
+    if (
+        len(args) == 2  # noqa: PLR2004 -- the union of an item and a list of items
+        and isinstance(args[0], type)
+        and issubclass(args[0], BaseModel)
+        and get_origin(args[1]) is list
+        and get_args(args[1]) == (args[0],)
+    ):
+        return _pascal_to_kebab(args[0].__name__)
+    return None
+
+
+def _dump(element_type: str, validated: Any) -> Any:
+    """Give the validated value in the JSON shape of OSCAL (alias names, no `None`)."""
+    if isinstance(validated, BaseModel):
+        return validated.model_dump(mode="json", by_alias=True, exclude_none=True)
+    return _ADAPTERS[element_type].dump_python(
+        validated, mode="json", by_alias=True, exclude_none=True
+    )
+
+
+def constraint_failures(validated: Any, element_type: str) -> list[Failure]:
+    """Evaluate the constraint manifest on a validated element (CNS-018, ELV-005).
+
+    The evaluator reads the dumped value, not the input: a Python input can hold
+    values that validation coerced. For a `single-or-many` type, it uses the
+    queries of the item type, and it applies them to each item of a list.
+    """
+    query_type = _item_element_type(element_type) or element_type
+    return check_element(_dump(element_type, validated), query_type)
+
+
+def _constraint_result(validated: Any, element_type: str) -> ElementValidationResult:
+    failures = constraint_failures(validated, element_type)
+    if not failures:
+        return ElementValidationResult(valid=True)
+    return ElementValidationResult(
+        valid=False,
+        errors=[
+            ValidationError(
+                location=normalized_path(failure.location),
+                message=failure_message(failure),
+                id=failure.id,
+            )
+            for failure in failures
+        ],
+    )
+
+
 def validate_element(element: Any, element_type: str) -> ElementValidationResult:
     """Validate an OSCAL element against the type of its name.
 
@@ -155,6 +223,13 @@ def validate_element(element: Any, element_type: str) -> ElementValidationResult
     Returns:
         ElementValidationResult with valid=True or valid=False with errors.
         Each error has a ``location``, the Normalized Path of the failing node.
+        An element that conforms to the schema is also checked against the
+        constraint manifest of the pinned spec artifact (a rule that the schema
+        cannot state, such as the length of a hash value). A failure of a
+        constraint has the ``id`` of its manifest entry, and a failure of the
+        schema has ``id`` ``None``. An element that fails the schema has no
+        constraint failure. The ``index`` and ``index-has-key`` entries are not
+        applied to an element.
 
     Raises:
         OscalUnknownElementTypeError: If element_type is not recognized.
@@ -172,8 +247,7 @@ def validate_element(element: Any, element_type: str) -> ElementValidationResult
 
     depth_exceeded = False
     try:
-        _validator(element_type)(element)
-        return ElementValidationResult(valid=True)
+        validated = _validator(element_type)(element)
     except PydanticValidationError as e:
         entries = e.errors(include_url=False)
         # Only a flag leaves the block: the entries hold the element as
@@ -192,7 +266,8 @@ def validate_element(element: Any, element_type: str) -> ElementValidationResult
             valid=False,
             errors=[ValidationError(location=_ROOT, message=str(e))],
         )
-
+    else:
+        return _constraint_result(validated, element_type)
     raise OscalLimitExceededError(
         "Element nesting exceeds the depth limit of element validation",
         limit=_ELEMENT_DEPTH_LIMIT,

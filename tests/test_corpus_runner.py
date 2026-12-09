@@ -36,11 +36,9 @@ from support.corpus_resolver import (
     yaml_mismatch,
 )
 from support.expected_failures import (
-    CONSTRAINTS_ISSUE,
     PROFILES_ISSUE,
     REFERENCES_ISSUE,
     REMOTE_CONSTRAINTS_ISSUE,
-    detail_expected_failures,
     expected_failures,
 )
 from support.spec_artifact import corpus_root
@@ -290,7 +288,6 @@ def test_a_skipped_case_has_no_expected_failure_rule() -> None:
     cases = _all_cases()
     skipped = {c["id"] for c in cases if c.get("yaml") is False}
     assert skipped.isdisjoint(expected_failures(cases))
-    assert skipped.isdisjoint(detail_expected_failures(cases))
 
 
 def test_test_case_detail_has_no_item_for_the_five_operations() -> None:
@@ -339,10 +336,8 @@ def test_each_rule_selects_a_case_by_its_operation() -> None:
         "p": PROFILES_ISSUE,
         "r": REMOTE_CONSTRAINTS_ISSUE,
         "r2": REMOTE_CONSTRAINTS_ISSUE,
-        "c": CONSTRAINTS_ISSUE,
         "t": REFERENCES_ISSUE,
     }
-    assert detail_expected_failures(cases) == {"c": CONSTRAINTS_ISSUE}
 
 
 # --- The adapters with fake operations ---------------------------------------

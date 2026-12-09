@@ -25,6 +25,10 @@ with urllib.request.urlopen("https://example.com/catalog.json") as resp:
 
 Invalid UTF-8 bytes surface as `OscalParseError`, the same exception type used for JSON and schema validation failures.
 
+A document that conforms to the schema can still fail a rule of the constraint manifest, such as the length of a hash value. Each parse operation raises `OscalParseError` for it, with one entry for each failure. The entry has the key `id` and the `type` `constraint_failure`. See [Constraint failures](errors.md#constraint-failures).
+
+**Breaking change:** a document that fails a constraint used to parse. It now raises `OscalParseError`.
+
 ## Typed parser functions
 
 Each OSCAL document type has a dedicated parser:
@@ -96,3 +100,5 @@ from oscal_bindings import validate_oscal
 if validate_oscal(json_string):
     print("Valid OSCAL document")
 ```
+
+`validate_oscal` checks the schema and the constraint manifest. It returns `False` for a document that fails either one, and it raises no error.
