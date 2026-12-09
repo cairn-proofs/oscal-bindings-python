@@ -97,7 +97,7 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
 
 ## 6. Oracle and performance
 
-- [ ] 6.1 Add `tests/test_constraints_oracle.py` as D10 states. It copies `evaluator/python/` from the pinned archive
+- [x] 6.1 Add `tests/test_constraints_oracle.py` as D10 states. It copies `evaluator/python/` from the pinned archive
   into a temporary package, joins the six functions, and compares `(id, location)` with the binding on each corpus
   document, and on the large documents of the existing corpus fixtures. Resolve the open question of the design with the
   measured run time. Verify with `hatch test -- tests/test_constraints_oracle.py`, and record the run time in the commit
