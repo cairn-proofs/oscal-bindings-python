@@ -16,7 +16,6 @@ from pathlib import Path
 
 import jsonschema_rs
 import pytest
-from support.expected_failures import RECORD_ISSUE
 from support.spec_artifact import ensure_spec_artifact
 
 from oscal_bindings import v1
@@ -55,11 +54,6 @@ def _public_operations() -> set[str]:
     return ops
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=f"the record is at format 1 and the schema needs format 2: {RECORD_ISSUE}",
-)
 def test_record_conforms_to_store_schema() -> None:
     """The record validates against the JSON Schema of the store."""
     schema = json.loads(

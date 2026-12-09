@@ -1,46 +1,680 @@
 {
-  "format": 1,
+  "format": 2,
+  "pin": {
+    "archive": "vendor/oscal-bindings-specs-0.11.0+oscal.1.2.3.tar.gz",
+    "sha256": "a6daf77513360edb80389f087bc2589fe82486b0e8ef20f901119b404cd7a268"
+  },
   "operations": [
-    { "name": "parse_oscal", "requirements": ["PRS-001", "PRS-013", "PRS-015", "PRS-020", "PRS-021", "PRS-022", "PRS-023"] },
-    { "name": "parse_oscal_file", "requirements": ["PRS-002", "PRS-013", "PRS-015", "PRS-020", "PRS-021", "PRS-022", "PRS-023"] },
-    { "name": "parse_catalog", "requirements": ["PRS-003"] },
-    { "name": "parse_profile", "requirements": ["PRS-003"] },
-    { "name": "parse_component_definition", "requirements": ["PRS-003"] },
-    { "name": "parse_system_security_plan", "requirements": ["PRS-003"] },
-    { "name": "parse_assessment_plan", "requirements": ["PRS-003"] },
-    { "name": "parse_assessment_results", "requirements": ["PRS-003"] },
-    { "name": "parse_plan_of_action_and_milestones", "requirements": ["PRS-003"] },
-    { "name": "parse_mapping_collection", "requirements": ["PRS-003"] },
-    { "name": "serialize_oscal", "requirements": ["SER-001", "SER-002", "SER-003", "SER-004", "SER-005"] },
-    { "name": "validate_oscal", "requirements": ["ERR-002", "PRS-015", "PRS-020"] },
-    { "name": "parse_oscal_yaml", "requirements": ["YML-005", "PRS-013", "PRS-015", "PRS-021", "PRS-022"] },
-    { "name": "parse_oscal_yaml_file", "requirements": ["YML-006", "PRS-013", "PRS-015", "PRS-021", "PRS-022"] },
-    { "name": "parse_catalog_yaml", "requirements": ["YML-007"] },
-    { "name": "parse_profile_yaml", "requirements": ["YML-007"] },
-    { "name": "parse_component_definition_yaml", "requirements": ["YML-007"] },
-    { "name": "parse_system_security_plan_yaml", "requirements": ["YML-007"] },
-    { "name": "parse_assessment_plan_yaml", "requirements": ["YML-007"] },
-    { "name": "parse_assessment_results_yaml", "requirements": ["YML-007"] },
-    { "name": "parse_plan_of_action_and_milestones_yaml", "requirements": ["YML-007"] },
-    { "name": "parse_mapping_collection_yaml", "requirements": ["YML-007"] },
-    { "name": "serialize_oscal_yaml", "requirements": ["YML-008"] },
-    { "name": "OscalDoc", "requirements": ["FAC-001", "FAC-002", "FAC-003", "FAC-004", "FAC-005", "FAC-006", "FAC-007", "PRS-013", "PRS-015", "PRS-020", "PRS-021", "PRS-022", "PRS-023"] },
-    { "name": "OscalWrapper", "requirements": ["FAC-001"] },
-    { "name": "OscalBody", "requirements": ["FAC-001"] },
-    { "name": "OscalAccessError", "requirements": ["ERR-001", "FAC-004"] },
-    { "name": "validate_element", "requirements": ["ELV-001", "ELV-004", "ELV-005", "ELV-006"] },
-    { "name": "get_supported_element_types", "requirements": ["ELV-002"] },
-    { "name": "ElementValidationResult", "requirements": ["ELV-001", "ELV-005", "ELV-006"] },
-    { "name": "ElementValidationError", "requirements": ["ELV-001", "ELV-005", "ELV-006"] },
-    { "name": "make_hash", "requirements": ["BMB-001", "BMB-005"] },
-    { "name": "make_rlink", "requirements": ["BMB-002", "BMB-005"] },
-    { "name": "make_resource", "requirements": ["BMB-003", "BMB-004", "BMB-005"] },
-    { "name": "OscalDateTime", "requirements": ["PRS-008", "SER-005"] },
-    { "name": "OscalBuilderError", "requirements": ["ERR-001", "ERR-013", "BMB-005"] },
-    { "name": "OscalParseError", "requirements": ["ERR-001", "ERR-003", "ERR-009", "ERR-010", "PRS-015", "PRS-021", "PRS-022"] },
-    { "name": "OscalDocumentTypeMismatchError", "requirements": ["ERR-005", "ERR-009"] },
-    { "name": "OscalReadError", "requirements": ["ERR-001", "ERR-012"] },
-    { "name": "OscalLimitExceededError", "requirements": ["ERR-001", "ERR-010", "ERR-011"] },
-    { "name": "OscalUnknownElementTypeError", "requirements": ["ERR-008", "ERR-009"] }
-  ]
+    {
+      "name": "parse_oscal",
+      "requirements": [
+        "PRS-001",
+        "PRS-013",
+        "PRS-015",
+        "PRS-020",
+        "PRS-021",
+        "PRS-022",
+        "PRS-023"
+      ]
+    },
+    {
+      "name": "parse_oscal_file",
+      "requirements": [
+        "PRS-002",
+        "PRS-013",
+        "PRS-015",
+        "PRS-020",
+        "PRS-021",
+        "PRS-022",
+        "PRS-023"
+      ]
+    },
+    {
+      "name": "parse_catalog",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "parse_profile",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "parse_component_definition",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "parse_system_security_plan",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "parse_assessment_plan",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "parse_assessment_results",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "parse_plan_of_action_and_milestones",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "parse_mapping_collection",
+      "requirements": [
+        "PRS-003"
+      ]
+    },
+    {
+      "name": "serialize_oscal",
+      "requirements": [
+        "SER-001",
+        "SER-002",
+        "SER-003",
+        "SER-004",
+        "SER-005"
+      ]
+    },
+    {
+      "name": "validate_oscal",
+      "requirements": [
+        "ERR-002",
+        "PRS-015",
+        "PRS-020"
+      ]
+    },
+    {
+      "name": "parse_oscal_yaml",
+      "requirements": [
+        "YML-005",
+        "PRS-013",
+        "PRS-015",
+        "PRS-021",
+        "PRS-022"
+      ]
+    },
+    {
+      "name": "parse_oscal_yaml_file",
+      "requirements": [
+        "YML-006",
+        "PRS-013",
+        "PRS-015",
+        "PRS-021",
+        "PRS-022"
+      ]
+    },
+    {
+      "name": "parse_catalog_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "parse_profile_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "parse_component_definition_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "parse_system_security_plan_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "parse_assessment_plan_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "parse_assessment_results_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "parse_plan_of_action_and_milestones_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "parse_mapping_collection_yaml",
+      "requirements": [
+        "YML-007"
+      ]
+    },
+    {
+      "name": "serialize_oscal_yaml",
+      "requirements": [
+        "YML-008"
+      ]
+    },
+    {
+      "name": "OscalDoc",
+      "requirements": [
+        "FAC-001",
+        "FAC-002",
+        "FAC-003",
+        "FAC-004",
+        "FAC-005",
+        "FAC-006",
+        "FAC-007",
+        "PRS-013",
+        "PRS-015",
+        "PRS-020",
+        "PRS-021",
+        "PRS-022",
+        "PRS-023"
+      ]
+    },
+    {
+      "name": "OscalWrapper",
+      "requirements": [
+        "FAC-001"
+      ]
+    },
+    {
+      "name": "OscalBody",
+      "requirements": [
+        "FAC-001"
+      ]
+    },
+    {
+      "name": "OscalAccessError",
+      "requirements": [
+        "ERR-001",
+        "FAC-004"
+      ]
+    },
+    {
+      "name": "validate_element",
+      "requirements": [
+        "ELV-001",
+        "ELV-004",
+        "ELV-005",
+        "ELV-006"
+      ]
+    },
+    {
+      "name": "get_supported_element_types",
+      "requirements": [
+        "ELV-002"
+      ]
+    },
+    {
+      "name": "ElementValidationResult",
+      "requirements": [
+        "ELV-001",
+        "ELV-005",
+        "ELV-006"
+      ]
+    },
+    {
+      "name": "ElementValidationError",
+      "requirements": [
+        "ELV-001",
+        "ELV-005",
+        "ELV-006"
+      ]
+    },
+    {
+      "name": "make_hash",
+      "requirements": [
+        "BMB-001",
+        "BMB-005"
+      ]
+    },
+    {
+      "name": "make_rlink",
+      "requirements": [
+        "BMB-002",
+        "BMB-005"
+      ]
+    },
+    {
+      "name": "make_resource",
+      "requirements": [
+        "BMB-003",
+        "BMB-004",
+        "BMB-005"
+      ]
+    },
+    {
+      "name": "OscalDateTime",
+      "requirements": [
+        "PRS-008",
+        "SER-005"
+      ]
+    },
+    {
+      "name": "OscalBuilderError",
+      "requirements": [
+        "ERR-001",
+        "ERR-013",
+        "BMB-005"
+      ]
+    },
+    {
+      "name": "OscalParseError",
+      "requirements": [
+        "ERR-001",
+        "ERR-003",
+        "ERR-009",
+        "ERR-010",
+        "PRS-015",
+        "PRS-021",
+        "PRS-022"
+      ]
+    },
+    {
+      "name": "OscalDocumentTypeMismatchError",
+      "requirements": [
+        "ERR-005",
+        "ERR-009"
+      ]
+    },
+    {
+      "name": "OscalReadError",
+      "requirements": [
+        "ERR-001",
+        "ERR-012"
+      ]
+    },
+    {
+      "name": "OscalLimitExceededError",
+      "requirements": [
+        "ERR-001",
+        "ERR-010",
+        "ERR-011"
+      ]
+    },
+    {
+      "name": "OscalUnknownElementTypeError",
+      "requirements": [
+        "ERR-008",
+        "ERR-009"
+      ]
+    }
+  ],
+  "requirements": {
+    "BMB-001": "implemented",
+    "BMB-002": "implemented",
+    "BMB-003": "implemented",
+    "BMB-004": "implemented",
+    "BMB-005": "implemented",
+    "CNS-006": "implemented",
+    "CNS-007": "implemented",
+    "CNS-008": "implemented",
+    "CNS-010": "implemented",
+    "CNS-011": "implemented",
+    "CNS-012": "implemented",
+    "CNS-013": "implemented",
+    "CNS-014": "implemented",
+    "CNS-015": "not-implemented",
+    "CNS-016": "implemented",
+    "CNS-017": "implemented",
+    "CNS-018": "implemented",
+    "CNS-023": "implemented",
+    "CNS-024": "implemented",
+    "CNS-025": "implemented",
+    "CNS-026": "implemented",
+    "CNS-027": "not-implemented",
+    "CNS-028": "not-implemented",
+    "CNS-029": "not-implemented",
+    "CNS-030": "not-implemented",
+    "ELV-001": "implemented",
+    "ELV-002": "implemented",
+    "ELV-003": "implemented",
+    "ELV-004": "implemented",
+    "ELV-005": "implemented",
+    "ELV-006": "implemented",
+    "ERR-001": "implemented",
+    "ERR-002": "implemented",
+    "ERR-003": "implemented",
+    "ERR-004": "implemented",
+    "ERR-005": "implemented",
+    "ERR-006": "implemented",
+    "ERR-007": "implemented",
+    "ERR-008": "implemented",
+    "ERR-009": "implemented",
+    "ERR-010": "implemented",
+    "ERR-011": "implemented",
+    "ERR-012": "implemented",
+    "ERR-013": "implemented",
+    "ERR-014": "not-implemented",
+    "ERR-015": "not-implemented",
+    "ERR-016": "not-implemented",
+    "FAC-001": "implemented",
+    "FAC-002": "implemented",
+    "FAC-003": "implemented",
+    "FAC-004": "implemented",
+    "FAC-005": "implemented",
+    "FAC-006": "implemented",
+    "FAC-007": "implemented",
+    "GEN-001": "implemented",
+    "GEN-002": "implemented",
+    "GEN-003": "implemented",
+    "GEN-004": "implemented",
+    "GEN-005": "implemented",
+    "GEN-006": "implemented",
+    "PRR-001": "not-implemented",
+    "PRR-002": "not-implemented",
+    "PRR-003": "not-implemented",
+    "PRR-004": "not-implemented",
+    "PRR-005": "not-implemented",
+    "PRR-006": "not-implemented",
+    "PRR-007": "not-implemented",
+    "PRR-008": "not-implemented",
+    "PRR-009": "not-implemented",
+    "PRR-010": "not-implemented",
+    "PRR-011": "not-implemented",
+    "PRR-012": "not-implemented",
+    "PRR-013": "not-implemented",
+    "PRR-014": "not-implemented",
+    "PRR-015": "not-implemented",
+    "PRR-016": "not-implemented",
+    "PRR-017": "not-implemented",
+    "PRR-018": "not-implemented",
+    "PRR-019": "not-implemented",
+    "PRR-020": "not-implemented",
+    "PRR-021": "not-implemented",
+    "PRR-022": "not-implemented",
+    "PRR-023": "not-implemented",
+    "PRR-024": "not-implemented",
+    "PRR-025": "not-implemented",
+    "PRR-026": "not-implemented",
+    "PRR-027": "not-implemented",
+    "PRR-028": "not-implemented",
+    "PRR-029": "not-implemented",
+    "PRR-030": "not-implemented",
+    "PRR-031": "not-implemented",
+    "PRR-032": "not-implemented",
+    "PRR-033": "not-implemented",
+    "PRR-034": "not-implemented",
+    "PRR-035": "not-implemented",
+    "PRR-036": "not-implemented",
+    "PRR-037": "not-implemented",
+    "PRR-038": "not-implemented",
+    "PRR-039": "not-implemented",
+    "PRR-040": "not-implemented",
+    "PRR-041": "not-implemented",
+    "PRR-042": "not-implemented",
+    "PRR-043": "not-implemented",
+    "PRR-044": "not-implemented",
+    "PRR-045": "not-implemented",
+    "PRR-046": "not-implemented",
+    "PRR-047": "not-implemented",
+    "PRR-048": "not-implemented",
+    "PRR-049": "not-implemented",
+    "PRR-050": "not-implemented",
+    "PRS-001": "implemented",
+    "PRS-002": "implemented",
+    "PRS-003": "implemented",
+    "PRS-004": "implemented",
+    "PRS-005": "implemented",
+    "PRS-006": "implemented",
+    "PRS-007": "implemented",
+    "PRS-008": "implemented",
+    "PRS-009": "implemented",
+    "PRS-010": "implemented",
+    "PRS-011": "implemented",
+    "PRS-012": "implemented",
+    "PRS-013": "implemented",
+    "PRS-014": "implemented",
+    "PRS-015": "implemented",
+    "PRS-016": "implemented",
+    "PRS-017": "implemented",
+    "PRS-018": "implemented",
+    "PRS-019": "implemented",
+    "PRS-020": "implemented",
+    "PRS-021": "implemented",
+    "PRS-022": "implemented",
+    "PRS-023": "implemented",
+    "PRS-024": "implemented",
+    "REF-001": "not-implemented",
+    "REF-002": "not-implemented",
+    "REF-003": "not-implemented",
+    "REF-004": "not-implemented",
+    "REF-005": "not-implemented",
+    "REF-006": "not-implemented",
+    "REF-007": "not-implemented",
+    "REF-008": "not-implemented",
+    "REF-009": "not-implemented",
+    "REF-010": "not-implemented",
+    "REF-011": "not-implemented",
+    "REF-012": "not-implemented",
+    "REF-013": "not-implemented",
+    "REF-014": "not-implemented",
+    "REF-015": "not-implemented",
+    "REF-016": "not-implemented",
+    "SER-001": "implemented",
+    "SER-002": "implemented",
+    "SER-003": "implemented",
+    "SER-004": "implemented",
+    "SER-005": "implemented",
+    "SRF-001": "implemented",
+    "SRF-002": "implemented",
+    "SRF-003": "implemented",
+    "SRF-004": "implemented",
+    "SRF-005": "implemented",
+    "SRF-010": "implemented",
+    "SRF-015": "implemented",
+    "SRF-016": "implemented",
+    "SRF-017": "implemented",
+    "SRF-018": "implemented",
+    "SRF-019": "implemented",
+    "SRF-020": "implemented",
+    "VER-001": "implemented",
+    "VER-002": "implemented",
+    "VER-005": "implemented",
+    "VER-007": "implemented",
+    "YML-001": "implemented",
+    "YML-002": "implemented",
+    "YML-003": "implemented",
+    "YML-004": "implemented",
+    "YML-005": "implemented",
+    "YML-006": "implemented",
+    "YML-007": "implemented",
+    "YML-008": "implemented",
+    "YML-009": "implemented",
+    "YML-010": "implemented"
+  },
+  "corpus": {
+    "cases": 546,
+    "failed": [],
+    "expected": [
+      "check-remote-constraints/document-type-mismatch-strict",
+      "check-remote-constraints/leveraged-with-document-link",
+      "check-remote-constraints/local-key-and-remote-key",
+      "check-remote-constraints/no-document-link",
+      "check-remote-constraints/not-found",
+      "check-remote-constraints/not-found-strict",
+      "check-remote-constraints/relative-base-uri",
+      "check-remote-constraints/satisfied",
+      "check-remote-constraints/two-links-not-found-strict",
+      "check-remote-constraints/two-links-one-not-found",
+      "check-remote-constraints/unsatisfied",
+      "resolve-document-link/absolute-href",
+      "resolve-document-link/base-uri-relative-other-rel",
+      "resolve-document-link/catalog-target",
+      "resolve-document-link/component-link",
+      "resolve-document-link/fragment-href",
+      "resolve-document-link/leveraged-authorization-other-rel",
+      "resolve-import/absolute-href",
+      "resolve-import/absolute-href-dot-segments",
+      "resolve-import/absolute-href-host-case",
+      "resolve-import/ap-imports-profile",
+      "resolve-import/ap-xml-target",
+      "resolve-import/ar-imports-ssp",
+      "resolve-import/ar-xml-target",
+      "resolve-import/base-uri-relative",
+      "resolve-import/base-uri-relative-absolute-href",
+      "resolve-import/base-uri-with-fragment",
+      "resolve-import/base64-pad-bits",
+      "resolve-import/base64-without-padding",
+      "resolve-import/component-definition-earlier-import-fails",
+      "resolve-import/component-definition-earlier-import-resolves-once",
+      "resolve-import/component-definition-fragment-in-earlier-import",
+      "resolve-import/component-definition-imports-component-definition",
+      "resolve-import/component-definition-search-stops-at-first-match",
+      "resolve-import/first-candidate-fails",
+      "resolve-import/fragment-in-another-import",
+      "resolve-import/fragment-no-resource",
+      "resolve-import/fragment-uuid-case",
+      "resolve-import/hash-differs",
+      "resolve-import/hash-matches",
+      "resolve-import/hash-uppercase",
+      "resolve-import/href-with-fragment",
+      "resolve-import/json-after-line-feed",
+      "resolve-import/media-type-with-parameter",
+      "resolve-import/more-dot-segments-than-base-path",
+      "resolve-import/nist-rev5-low-baseline",
+      "resolve-import/oscal-yaml-media-type-with-yaml",
+      "resolve-import/poam-xml-target",
+      "resolve-import/profile-imports-ssp",
+      "resolve-import/relative-href",
+      "resolve-import/relative-href-no-base-uri",
+      "resolve-import/resolver-not-found",
+      "resolve-import/resolver-read-error",
+      "resolve-import/retrieval-uri-after-redirect",
+      "resolve-import/retrieval-uri-relative",
+      "resolve-import/rlink-href-fragment",
+      "resolve-import/ssp-imports-catalog",
+      "resolve-import/ssp-resource-with-zip-rlink",
+      "resolve-import/strict-parser",
+      "resolve-import/xml-rlink-then-base64",
+      "resolve-import/xml-rlink-then-base64-no-base-uri",
+      "resolve-import/yaml-rlink-and-base64-with-yaml",
+      "resolve-import/yaml-rlink-before-json-rlink",
+      "resolve-import/yaml-target",
+      "resolve-link/diagram-link",
+      "resolve-link/diagram-link-at-component",
+      "resolve-link/reference-link-to-another-document",
+      "resolve-link/reference-link-to-resource",
+      "resolve-link/ssp-link-to-component",
+      "resolve-profile/add-links",
+      "resolve-profile/after-part",
+      "resolve-profile/alter",
+      "resolve-profile/alter-first",
+      "resolve-profile/alter-missing",
+      "resolve-profile/ancestor",
+      "resolve-profile/as-is",
+      "resolve-profile/as-is-false",
+      "resolve-profile/as-is-kept-subgroup",
+      "resolve-profile/ascending",
+      "resolve-profile/basic",
+      "resolve-profile/before-part",
+      "resolve-profile/catalog-input",
+      "resolve-profile/chain",
+      "resolve-profile/child-only",
+      "resolve-profile/codepoint",
+      "resolve-profile/combine",
+      "resolve-profile/cumulative",
+      "resolve-profile/custom",
+      "resolve-profile/custom-group-params",
+      "resolve-profile/custom-props",
+      "resolve-profile/custom-title",
+      "resolve-profile/cycle-chain",
+      "resolve-profile/cycle-rlink",
+      "resolve-profile/discarded-param",
+      "resolve-profile/dup-part",
+      "resolve-profile/duplicate-groups",
+      "resolve-profile/embedded-profile",
+      "resolve-profile/empty-group",
+      "resolve-profile/empty-subgroup",
+      "resolve-profile/ending-prop",
+      "resolve-profile/exclude-child",
+      "resolve-profile/exclude-wins",
+      "resolve-profile/flat",
+      "resolve-profile/glob",
+      "resolve-profile/group-param",
+      "resolve-profile/include-all",
+      "resolve-profile/inside-part",
+      "resolve-profile/invalid-imported",
+      "resolve-profile/invalid-param",
+      "resolve-profile/keep-duplicate",
+      "resolve-profile/keep-group",
+      "resolve-profile/last-resource",
+      "resolve-profile/longest",
+      "resolve-profile/loose",
+      "resolve-profile/loose-twice",
+      "resolve-profile/major",
+      "resolve-profile/marker",
+      "resolve-profile/metadata-exact",
+      "resolve-profile/move-up",
+      "resolve-profile/nested-alter",
+      "resolve-profile/no-byid",
+      "resolve-profile/no-match",
+      "resolve-profile/no-merge",
+      "resolve-profile/no-pattern",
+      "resolve-profile/not-included",
+      "resolve-profile/one-char",
+      "resolve-profile/order-across-imports",
+      "resolve-profile/order-supplementary",
+      "resolve-profile/parent-child",
+      "resolve-profile/prop-after-part",
+      "resolve-profile/prop-start-part",
+      "resolve-profile/relative-base",
+      "resolve-profile/remove-add",
+      "resolve-profile/remove-nested",
+      "resolve-profile/remove-none",
+      "resolve-profile/remove-ns",
+      "resolve-profile/remove-param-prop",
+      "resolve-profile/remove-props",
+      "resolve-profile/remove-two-criteria",
+      "resolve-profile/removed-ref",
+      "resolve-profile/replace-prop",
+      "resolve-profile/replace-values",
+      "resolve-profile/resources-both-keep",
+      "resolve-profile/resources-keep",
+      "resolve-profile/resources-order",
+      "resolve-profile/resources-replace",
+      "resolve-profile/role-keep",
+      "resolve-profile/same-profile",
+      "resolve-profile/self-cycle",
+      "resolve-profile/separate-imports",
+      "resolve-profile/set-control-param",
+      "resolve-profile/set-first",
+      "resolve-profile/set-missing",
+      "resolve-profile/source-link",
+      "resolve-profile/source-prop",
+      "resolve-profile/start-part",
+      "resolve-profile/starting-link",
+      "resolve-profile/twice-selected",
+      "resolve-profile/two-imports",
+      "resolve-profile/unused-pair",
+      "resolve-profile/unused-param",
+      "resolve-profile/uuid-content",
+      "resolve-profile/uuid-small",
+      "resolve-profile/uuid-time",
+      "resolve-profile/version-bad",
+      "resolve-profile/version-cap",
+      "resolve-profile/version-minor",
+      "resolve-profile/version-patch",
+      "resolve-profile/with-children",
+      "resolve-profile/with-ids",
+      "resolve-profile/without-children"
+    ]
+  },
+  "badge": "0.11.0+oscal.1.2.3 | 59% implemented | 100% pass (171 expected failures)"
 }

@@ -1,5 +1,81 @@
 # AGENTS.md
 
+This file tells an agent how this binding relates to the OSCAL bindings contract store, and where each kind of change
+goes. It comes from `templates/binding/AGENTS.md` of the spec artifact that this binding pins. The section
+[Binding notes](#binding-notes) belongs to this binding. On each pin move, copy the new template over this file, and
+keep that section.
+
+A citation such as [PRS-001] names a requirement that this binding implements. It resolves in `openspec/specs/` of the
+pinned spec artifact. The spec artifact holds the specs of the capabilities that a binding implements, and no other
+spec. Do not cite a requirement that the contract store implements.
+
+## The contract store and this binding
+
+1. The contract store, [cairn-proofs/oscal-bindings-specs](https://github.com/cairn-proofs/oscal-bindings-specs), holds the
+   language-neutral contract: the capability specs, the vendored NIST OSCAL JSON Schema, the naming manifest, the
+   conformance corpus and the binding templates. It holds no binding code.
+2. This binding implements the contract in one programming language. It holds its code, its binding-local
+   requirements, its traceability record and its expected conformance failures.
+3. Dependencies go from this binding to the contract store, never back. Do not put the state of this binding
+   in the contract store: no defect, no expected failure, no supported version, and no link to an issue of this binding.
+
+## How this binding reads the contract store
+
+1. For planning, the `references` entry in `openspec/config.yaml` makes the main specs of the contract store read-only
+   context. OpenSpec reads these specs from the working tree of the contract store clone that is registered on this
+   machine. The entry cannot name a version, so the checkout of that clone sets the version. Usually, check out the
+   tag of the pinned release: `v` followed by `VERSION` of the pinned archive. To plan a pin move, check out the tag of
+   the next release. `git -C <clone> describe --tags` shows the checkout. Do not use the reference for a build, a test
+   or a check.
+2. For builds, conformance runs and checks, use only the release archive that this binding pins by its sha256
+   [VER-005]. Do not read the `main` branch of the contract store.
+3. Do not copy a contract file of the contract store into this binding and edit it. The schemas, the manifest and the
+   corpus come from the pinned archive without change.
+
+## The contract rules that this binding follows
+
+1. A contract requirement defines each public operation, or the operation is binding-local [SRF-001]. A
+   binding-local operation adds no contract behavior [SRF-002].
+2. A binding-local requirement is in `openspec/specs/` of this binding. Its identifier uses a prefix of this binding
+   from `openspec/spec-ids.yaml`, never a prefix of the contract store [SRF-010].
+3. The traceability record, `openspec/traceability.json` by default, holds one entry for each public operation
+   [SRF-003]. Each contract identifier in it is in the requirement index of the pinned archive [SRF-004].
+4. The record also holds `pin`, a status for each requirement in the index [SRF-016], the `badge` text [SRF-017], and
+   optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding. The
+   workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
+5. This binding keeps its expected conformance failures in its own repository [VER-007].
+6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. It then keeps the files
+   of its copy with no change, and gives the `language` and the `path` of the copy in the member `evaluator` of the
+   record. On each pin move, copy the directory again. Do not edit a file of the copy [SRF-020].
+
+## Where a change goes
+
+1. A change to the code of this binding, or to a binding-local requirement that meets [SRF-002], is an OpenSpec change
+   in this repository.
+2. A change to the contract goes to the
+   [contract store issue tracker](https://github.com/cairn-proofs/oscal-bindings-specs/issues). Examples: an operation that
+   does not meet [SRF-002], a defect in a contract store spec, the corpus or the manifest, and a rule that this binding
+   cannot meet. Do not work around the contract in this binding.
+3. A binding-local operation that another binding also needs goes to the contract store issue tracker for promotion.
+   When a pinned release defines it, follow [SRF-005].
+4. A pin move edits `archive` and `sha256` in `pin`. Then it runs `templates/binding/bin/install.sh` of the new spec
+   artifact, with no `--archive` and no `--sha256`, and with the same `--record` and `--hooks-dir` as the first
+   install. The script updates `openspec/config.yaml`, this file above this section, and the pre-commit hook. Then the
+   pin move gives a status to each new requirement, applies the requirements of the new release, and runs the script
+   again to refresh `badge`. Then check out the tag of the new release in the registered contract store clone.
+
+## Checks before each commit
+
+The pre-commit hook reads the pin from the staged record, and verifies the pinned archive by its sha256. Then it runs
+the binding checker of that archive and `openspec validate --all --strict` on the staged files. The binding checker
+applies the identifier rules of the contract store to the specs of this binding, and checks the traceability record: its
+contract identifiers, its statuses, its corpus result and its badge. Each failure starts with the name of its rule. Fix
+the cause. Run the checker with `--write` to refresh `badge`. Do not skip the hook with `--no-verify`.
+
+## Binding notes
+
+# AGENTS.md
+
 Navigation guide for AI agents working in **oscal-bindings** — typed Python data bindings for OSCAL (Open Security Controls Assessment Language) v1.2.3, generated from the NIST JSON Schema with Pydantic v2.
 
 ## Table of Contents
@@ -72,8 +148,9 @@ tests/                 # One test module per source module + import smoke test
   support/scripts.py   # load_script(): how tests import modules from scripts/
 docs/                  # User guide pages; README.md keeps only the pitch, install, quick start, and links.
                        # docs/limits.md is the documented-limit table that tests tie to the constants
-spec-pin.json          # Pinned spec artifact version, read by the README sticker badge;
-                       # must equal SPEC_ARTIFACT_VERSION (tests/test_spec_pin_sticker.py)
+vendor/                # The pinned spec artifact archive (.tar.gz); its sha256 is `pin.sha256` of the record
+                       # and must equal SPEC_ARTIFACT_SHA256 (tests/test_binding_record.py)
+.githooks/pre-commit   # Binding checker + openspec validate; on after `git config core.hooksPath .githooks`
 PERFORMANCE.md        # Every performance number (time, GC, memory, YAML, serialization). Other docs point here; they state none
 requirements.txt       # Lockfile for the default env (hatch-pip-compile output)
 requirements/          # Lockfiles for hatch-test (per Python) and hatch-build
@@ -107,7 +184,7 @@ Names come from the store's naming manifest. The binding holds no naming rule fo
 
 See `.agents/summary/workflows.md` for the flow diagram.
 
-**The pin is the only selector of the schema.** The repo holds no copy of the OSCAL schema. `SPEC_ARTIFACT_VERSION` and `SPEC_ARTIFACT_SHA256` in `scripts/spec_artifact.py` select the artifact, and the `+oscal.<release>` build metadata of the version selects the release (`OSCAL_RELEASE`). The hoist, the manifest check, the post-processor, and the tests all read `artifact_paths(ensure_spec_artifact()).schema`, resolved at call time and never at import. The hand-written `__oscal_schema_version__` is the one other copy of the release; tests assert that it equals `OSCAL_RELEASE` and that `OSCAL_RELEASE` equals the release in the schema `$id`. To move the pin, follow DEVELOPING.md "Moving the pin to a new spec artifact".
+**The pin is the only selector of the schema.** The repo holds no copy of the OSCAL schema. `SPEC_ARTIFACT_VERSION` and `SPEC_ARTIFACT_SHA256` in `scripts/spec_artifact.py` select the artifact, and the `+oscal.<release>` build metadata of the version selects the release (`OSCAL_RELEASE`). The hoist, the manifest check, the post-processor, and the tests all read `artifact_paths(ensure_spec_artifact()).schema`, resolved at call time and never at import. The hand-written `__oscal_schema_version__` is the one other copy of the release; tests assert that it equals `OSCAL_RELEASE` and that `OSCAL_RELEASE` equals the release in the schema `$id`. The record `openspec/traceability.json` holds the same sha256 in `pin.sha256`, for the archive in `vendor/`, and `tests/test_binding_record.py` compares the two. To move the pin, follow DEVELOPING.md "Moving the pin to a new spec artifact".
 
 <!-- meta: patterns-gotchas -->
 ## Repo-Specific Patterns & Gotchas
@@ -120,13 +197,13 @@ See `.agents/summary/workflows.md` for the flow diagram.
 - **Valid OSCAL by default; construct by name, validate by alias.** `OscalBaseModel` (`v1/_base.py`) gives every object model alias keys (`media-type`, `document-ids`) and no `null` on all serialization paths (`model_dump*`, `to_json`, `TypeAdapter`); `exclude_none=False` is a no-op, `by_alias=False` emits names. Constructor kwargs accept field names or aliases (`BackMatterResourceRlink(media_type=...)`), so a caller constructs directly. The builders validate a JSON-shaped object and raise `OscalBuilderError` (a `ValueError`, not an `OscalParseError`). OSCAL input stays alias-only: dict input rejects name keys with `extra_forbidden` at every depth (`extra='forbid'`). **Don't add `validate_by_name`/`populate_by_name` to the base config**, and don't remove `__pydantic_base_init__` from its `__init__`: either makes `model_validate*` accept name-keyed OSCAL (DEVELOPING "Valid OSCAL by default"; tripwire tests guard both). JSON input rejects name keys too, which needs the pydantic ≥2.14.2 floor (2.13.x–2.14.1 silently dropped them, [#6](https://github.com/cairn-proofs/oscal-bindings-python/issues/6)).
 - **`validate_element` type names are derived from model class names** (PascalCase → kebab-case, introspected at import), so they follow the manifest names (`back-matter-resource-rlink`). Each manifest type has one, whatever its kind: object/document classes, enums (`hash-algorithm`, validated from the string value), and unions (`parameter`). Use `get_supported_element_types()` for the live list; an unrecognized type raises `OscalUnknownElementTypeError`, which is not an `OscalParseError`. The corpus case `element-types/all` pins the list. The introspection keeps only `BaseModel` subclasses, `Enum` subclasses, and `types.UnionType` aliases that `models` defines, and skips pydantic parametrizations (`__pydantic_generic_metadata__["origin"]` set): since 2.14, pydantic registers the `RootModel[...]` bases of `OscalDocument` and `MappingCollectionMappings` in `models` under non-identifier names. Module scans in tests skip them the same way.
 - **Every scenario of the pinned spec is cited, recorded, or covered by the corpus** (#49). A test cites a scenario with `@pytest.mark.spec("PRS-024.01")` (several ids allowed; a string literal, wherever the marker stands), a corpus case cites it in its `requirements` (a case that the runner skips for its `yaml` field does not count), and `tests/support/spec_not_applicable.py` records the rest with a reason. `tests/test_spec_coverage.py` reads the scenario headings of the pinned artifact (`openspec/specs/*/spec.md`) and fails on an uncited scenario, on a citation of a scenario the artifact lacks (a retired one, in a test, the record, a docstring, or a document), and on a scenario that is both recorded and cited. A pin move therefore fails until each new scenario has a test or a reason. Cite a test only if it would fail when the behaviour broke; a reason is a specific statement of why the rule does not apply (a store process, a comparison of two bindings, an optional rule the binding does not use), and a known defect says so ("KNOWN GAP") and is not recorded as out of scope.
-- **Expected conformance failures are local.** `tests/support/expected_failures.py` holds rules that read the corpus fields (each rule gives an issue URL) and drive the strict xfails of `test_case` and `test_case_detail` in `tests/test_conformance.py`; the runner ignores any `known-defects` in the corpus. A rule selects a case by its operation or by `expected-constraints`: the five operations that the binding does not offer (`resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`, `check-remote-constraints`) fail `test_case` with `OperationNotOffered` (#113, #114, #115), and a case with `expected-constraints` waits for #102. `test_case_detail` has no item for those five operations. The runner skips a case whose `yaml` field does not match `BINDING_OFFERS_YAML` (`tests/support/corpus_resolver.py`), and no rule selects it. `test_record_conforms_to_store_schema` is a strict xfail of #103. The spec store holds no binding state, so fixing a defect means deleting its rule here, not a case entry and never a store change. `OSCAL_CORPUS_RESULTS=<file>` makes the run write the `failed` and `expected` case ids (input of the store checker `--results`); only the xdist controller writes it.
+- **Expected conformance failures are local.** `tests/support/expected_failures.py` holds rules that read the corpus fields (each rule gives an issue URL) and drive the strict xfails of `test_case` and `test_case_detail` in `tests/test_conformance.py`; the runner ignores any `known-defects` in the corpus. A rule selects a case by its operation or by `expected-constraints`: the five operations that the binding does not offer (`resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`, `check-remote-constraints`) fail `test_case` with `OperationNotOffered` (#113, #114, #115), and a case with `expected-constraints` waits for #102. `test_case_detail` has no item for those five operations. The runner skips a case whose `yaml` field does not match `BINDING_OFFERS_YAML` (`tests/support/corpus_resolver.py`), and no rule selects it. The spec store holds no binding state, so fixing a defect means deleting its rule here, not a case entry and never a store change. `OSCAL_CORPUS_RESULTS=<file>` makes the run write the `failed` and `expected` case ids (input of the store checker `--results`); only the xdist controller writes it.
 - **Four datatypes are hand-written types, and a pattern is read as ECMA-262.** The models hold `OscalUri`, `OscalUriReference`, `OscalEmailAddress` (each a `str` that keeps the input text, so a serialization writes it as given) and `OscalDateTimeWithTimezone` (an `OscalDateTime` from `v1/_datetime.py`: a `datetime` subclass that keeps every fraction digit of the text, #19) from `v1/_datatypes.py`, not a Pydantic URL or email type. Each checks the OSCAL pattern and the RFC grammar of the datatype (RFC 3986 `URI` / `URI-reference`, RFC 5321 `Mailbox` with RFC 6531) in pydantic-core. Each scheme is a valid `OscalUri`: the caller decides which schemes to use. The hoist replaces the four definitions with `customTypePath`, and the pattern literals of `_datatypes.py` are the output of `scripts/regex_translation.translate` (a test checks them against the pinned schema). A `str` pattern in `models.py` is the translated Rust pattern, not the schema text. Never hand-edit a literal; change the schema pin or the translator.
 - **Closed enums are `Enum` classes.** A closed-enum field holds its enum class (`ParameterSelectionHowMany`) and rejects any other value. An open-enum field is the union of its base datatype alias and its enum class.
 - **Major-version namespace, single active release.** The implementation lives in `oscal_bindings.v1` — named for the OSCAL **major** version, no minor/patch component — and is generated from exactly one OSCAL release at a time, the release of the spec artifact pin (`__oscal_schema_version__`, currently `1.2.3`). A 1.x refresh regenerates `v1` in place; only OSCAL 2.0 justifies a second version package. Minor-version namespacing (`v1_2`) was considered and rejected — read the "Major-version namespace" and "Strict models" entries under Key Design Decisions in `DEVELOPING.md` before proposing either.
 - **Top level re-exports; it is not the implementation.** `oscal_bindings/__init__.py` plus the alias modules `oscal_bindings/models.py`, `parser.py`, `extensions/__init__.py` are pure re-exports of their `v1` counterparts (explicit modules, not `sys.modules` tricks). Edit the `v1` copies; the top level takes its `__all__` from `oscal_bindings.v1.__all__`, so the surfaces can't drift. Names reached through either path are the same objects.
 - **Names come only from `names.json`.** To change a type name, change the manifest in the store (`cairn-proofs/oscal-bindings-specs`), release a new spec artifact, and move the pin in `scripts/spec_artifact.py`. Never rename a manifest type in the post-processor or in the hoist; the guards fail on any class name outside the manifest. Scalar alias names are binding names, not contract names.
-- **Scripts share one pin and one cache.** `scripts/spec_artifact.py` is the only pin of the spec artifact; `tests/support/spec_artifact.py` reads it. Tests import script modules through `tests/support/scripts.py` (`load_script`), not via `sys.path` hacks of their own.
+- **Scripts share one pin and one cache.** `scripts/spec_artifact.py` is the only pin that generation and the tests read; `tests/support/spec_artifact.py` reads it, and the record holds a sha256 that a test compares with it. Tests import script modules through `tests/support/scripts.py` (`load_script`), not via `sys.path` hacks of their own.
 - **Extensions are never injected into generated code.** Convenience layers live in `extensions/` so the codegen output stays a pristine generate + post-process pass.
 
 <!-- meta: config-facts -->

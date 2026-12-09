@@ -245,8 +245,13 @@ names it, except `__oscal_schema_version__`.
 4. Run `hatch test --all`.
 5. Commit the regenerated `src/oscal_bindings/v1/models.py` and `src/oscal_bindings/v1/constraints.json` with the pin.
    The CI drift check fails when a committed file is not what the pin generates.
-6. Set `version` in `spec-pin.json` to the new `SPEC_ARTIFACT_VERSION`, in the same commit. The README sticker reads
-   this file, and a test (`tests/test_spec_pin_sticker.py`) fails when the two differ.
+6. Download the new archive to `vendor/oscal-bindings-specs-<version>.tar.gz` and delete the old one. Edit `pin.archive`
+   and `pin.sha256` in `openspec/traceability.json`. Extract the new archive, run its
+   `templates/binding/bin/install.sh` in the repository root with no `--archive` and no `--sha256`, give a status to
+   each new requirement of `openspec/requirements.json`, and run the binding checker with `--write`
+   (`node <archive>/templates/binding/bin/check-binding.mjs --contract-store <archive> --write`). The README sticker
+   reads `badge` of the record. A test (`tests/test_binding_record.py`) fails when `pin.sha256`, the sha256 of the file
+   in `vendor/` and `SPEC_ARTIFACT_SHA256` differ.
 
 A reviewer of the pull request checks these items:
 
@@ -258,6 +263,11 @@ A reviewer of the pull request checks these items:
    generates.
 4. `__oscal_schema_version__` moves with the release of the pin.
 5. CI keeps no cache of `tests/.corpus_cache/`. If a CI cache is added, it must check the archive sha256 on each hit.
+6. `pin.sha256` of the record equals `SPEC_ARTIFACT_SHA256`, and the file that `pin.archive` names has that sha256.
+7. The binding checker passes, and `badge` of the record is the text that the checker writes.
+The pre-commit hook in `.githooks/pre-commit` runs the binding checker and `openspec validate --all --strict` on the
+staged files. It needs Node.js 22 or later and `openspec` on the `PATH`. To turn it on, run
+`git config core.hooksPath .githooks` once in each clone.
 
 A minor or patch refresh regenerates `oscal_bindings.v1` in place. The package name
 changes only for a new OSCAL **major** version.

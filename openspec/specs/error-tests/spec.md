@@ -6,7 +6,7 @@ tests whether an error carries the limit property of the store's error model.
 
 ## Requirements
 
-### Requirement: The class of an error is its category
+### Requirement: ERT-001 The class of an error is its category
 
 For each category in this list, an error SHALL be in the category exactly when it is an instance of the class:
 
@@ -14,47 +14,25 @@ For each category in this list, an error SHALL be in the category exactly when i
 2. Document-type mismatch: `OscalDocumentTypeMismatchError`, a subclass of `OscalParseError`.
 3. Unknown element type: `OscalUnknownElementTypeError`, which is not a subclass of `OscalParseError`.
 4. Access error: `OscalAccessError`.
-5. Not-found: `FileNotFoundError`.
-6. Read error: `OscalReadError`, a subclass of `OSError`, which is not a subclass of `OscalParseError` or of
-   `FileNotFoundError`.
-7. Builder error: `OscalBuilderError`, a subclass of `ValueError`, which is not a subclass of `OscalParseError`.
-8. Limit exceeded: `OscalLimitExceededError`, which is not a subclass of `OscalParseError`.
 
 A caller tests a category with `isinstance`.
 
-#### Scenario: A document-type mismatch is also a parse error
+#### Scenario: ERT-001.01 A document-type mismatch is also a parse error
 
 - **WHEN** the caller parses a profile with the catalog parser
 - **THEN** the error is an instance of `OscalDocumentTypeMismatchError` and an instance of `OscalParseError`
 
-#### Scenario: A parse error of another kind is not a document-type mismatch
+#### Scenario: ERT-001.02 A parse error of another kind is not a document-type mismatch
 
 - **WHEN** the caller parses input that is not valid JSON
 - **THEN** the error is an instance of `OscalParseError` and not an instance of `OscalDocumentTypeMismatchError`
 
-#### Scenario: An unknown element type is not a parse error
+#### Scenario: ERT-001.03 An unknown element type is not a parse error
 
 - **WHEN** the caller validates an element with an element type that the binding does not recognize
 - **THEN** the error is an instance of `OscalUnknownElementTypeError` and not an instance of `OscalParseError`
 
-#### Scenario: A read error is not a parse error or a not-found error
-
-- **WHEN** the caller parses a file at a path that is a directory
-- **THEN** the error is an instance of `OscalReadError` and an instance of `OSError`
-- **AND** the error is not an instance of `OscalParseError` and not an instance of `FileNotFoundError`
-
-#### Scenario: A builder error is a value error and not a parse error
-
-- **WHEN** the caller builds a hash with the algorithm ` SHA-256`, which has a leading space
-- **THEN** the error is an instance of `OscalBuilderError` and an instance of `ValueError`
-- **AND** the error is not an instance of `OscalParseError`
-
-#### Scenario: A limit-exceeded error is not a parse error
-
-- **WHEN** the caller validates an element that nests deeper than the documented element depth limit
-- **THEN** the error is an instance of `OscalLimitExceededError` and not an instance of `OscalParseError`
-
-### Requirement: A file-path parse finds the category of a read failure from the read
+### Requirement: ERT-002 A file-path parse finds the category of a read failure from the read
 
 A file-path parse SHALL find the category of a read failure from the error of the read itself:
 
@@ -64,37 +42,37 @@ A file-path parse SHALL find the category of a read failure from the error of th
 
 A file-path parse does not test whether the path exists before the read.
 
-#### Scenario: A missing path is not-found
+#### Scenario: ERT-002.01 A missing path is not-found
 
 - **WHEN** the caller parses a file at a path that does not exist
 - **THEN** the error is an instance of `FileNotFoundError`
 
-#### Scenario: A path below a regular file is not-found
+#### Scenario: ERT-002.02 A path below a regular file is not-found
 
 - **WHEN** the caller parses a file at a path whose parent is a regular file
 - **THEN** the error is an instance of `FileNotFoundError` and not an instance of `OscalReadError`
 
-#### Scenario: A path that the operating system cannot represent is not-found
+#### Scenario: ERT-002.03 A path that the operating system cannot represent is not-found
 
 - **WHEN** the caller parses a file at a path that contains a NUL byte
 - **THEN** the error is an instance of `FileNotFoundError` and not an instance of `OscalReadError`
 
-#### Scenario: A file without read permission is a read error
+#### Scenario: ERT-002.04 A file without read permission is a read error
 
 - **WHEN** the caller parses a file that the caller has no permission to read
 - **THEN** the error is an instance of `OscalReadError`, and its message names the path
 
-#### Scenario: A loop of symbolic links is a read error
+#### Scenario: ERT-002.05 A loop of symbolic links is a read error
 
 - **WHEN** the caller parses a file at a path that is a loop of symbolic links
 - **THEN** the error is an instance of `OscalReadError`, and its message names the path
 
-#### Scenario: A directory that the caller cannot search is a read error
+#### Scenario: ERT-002.06 A directory that the caller cannot search is a read error
 
 - **WHEN** the caller parses a file at a path through a directory that the caller has no permission to search
 - **THEN** the error is an instance of `OscalReadError`, and its message names the path
 
-### Requirement: Each documented limit has its own identifier
+### Requirement: ERT-003 Each documented limit has its own identifier
 
 Each documented limit SHALL have the identifier in this list:
 
@@ -108,13 +86,13 @@ Each documented limit SHALL have the identifier in this list:
 
 No two limits have the same identifier.
 
-#### Scenario: The two alias limits are told apart
+#### Scenario: ERT-003.01 The two alias limits are told apart
 
 - **WHEN** the caller compares the identifier of the YAML alias node limit with the identifier of the YAML alias
   character limit
 - **THEN** the identifiers are `yaml_alias_nodes` and `yaml_alias_characters`, which are different
 
-### Requirement: A parse error over a documented limit identifies the limit
+### Requirement: ERT-004 A parse error over a documented limit identifies the limit
 
 The attribute `limit` of an `OscalParseError` SHALL be the limit property of the store's error model:
 
@@ -125,22 +103,22 @@ A caller tests the property of an `OscalParseError` with `error.limit is not Non
 subclasses, and `OscalLimitExceededError` have the attribute. For an error of any class, the test is
 `getattr(error, "limit", None) is not None`.
 
-#### Scenario: A JSON input over the depth limit
+#### Scenario: ERT-004.01 A JSON input over the depth limit
 
 - **WHEN** the caller parses a JSON input that nests deeper than the JSON depth limit
 - **THEN** the `limit` of the parse error is `json_depth`
 
-#### Scenario: A schema failure carries no limit
+#### Scenario: ERT-004.02 A schema failure carries no limit
 
 - **WHEN** the caller parses a catalog that has no `metadata`
 - **THEN** the `limit` of the parse error is `None`
 
-#### Scenario: A document-type mismatch carries no limit
+#### Scenario: ERT-004.03 A document-type mismatch carries no limit
 
 - **WHEN** the caller parses a profile with the catalog parser
 - **THEN** the `limit` of the error is `None`
 
-#### Scenario: The two alias limits have different identifiers
+#### Scenario: ERT-004.04 The two alias limits have different identifiers
 
 - **WHEN** the caller parses a YAML input whose aliases add more nodes than the node limit
 - **AND** the caller parses a second YAML input whose aliases add more characters than the character limit, but fewer
@@ -148,8 +126,32 @@ subclasses, and `OscalLimitExceededError` have the attribute. For an error of an
 - **THEN** the `limit` of the first parse error is `yaml_alias_nodes`
 - **AND** the `limit` of the second parse error is `yaml_alias_characters`
 
-#### Scenario: A YAML number over the digit limit
+#### Scenario: ERT-004.05 A YAML number over the digit limit
 
 - **WHEN** the caller parses a YAML input with a number of more digits than the digit limit
 - **AND** the schema names a number type at the location of the number
 - **THEN** the `limit` of the parse error is `json_digits`
+
+### Requirement: ERT-005 The class of a not-found, read, builder or limit error is its category
+An error SHALL be in each category of this list exactly when `isinstance` finds it an instance of the class:
+1. Not-found: `FileNotFoundError`.
+2. Read error: `OscalReadError`, a subclass of `OSError`, which is not a subclass of `OscalParseError` or of
+   `FileNotFoundError`.
+3. Builder error: `OscalBuilderError`, a subclass of `ValueError`, which is not a subclass of `OscalParseError`.
+4. Limit exceeded: `OscalLimitExceededError`, which is not a subclass of `OscalParseError`.
+#### Scenario: ERT-005.01 A read error is not a parse error or a not-found error
+
+- **WHEN** the caller parses a file at a path that is a directory
+- **THEN** the error is an instance of `OscalReadError` and an instance of `OSError`
+- **AND** the error is not an instance of `OscalParseError` and not an instance of `FileNotFoundError`
+
+#### Scenario: ERT-005.02 A builder error is a value error and not a parse error
+
+- **WHEN** the caller builds a hash with the algorithm ` SHA-256`, which has a leading space
+- **THEN** the error is an instance of `OscalBuilderError` and an instance of `ValueError`
+- **AND** the error is not an instance of `OscalParseError`
+
+#### Scenario: ERT-005.03 A limit-exceeded error is not a parse error
+
+- **WHEN** the caller validates an element that nests deeper than the documented element depth limit
+- **THEN** the error is an instance of `OscalLimitExceededError` and not an instance of `OscalParseError`

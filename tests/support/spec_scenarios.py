@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import yaml
+
 from support.corpus_resolver import yaml_mismatch
 from support.spec_artifact import corpus_root, ensure_spec_artifact
 
@@ -36,6 +38,9 @@ REPO = Path(__file__).resolve().parent.parent.parent
 #: Directories and files whose text may name a scenario. A name outside the
 #: pinned artifact is a stale citation. ``openspec/changes/archive`` holds
 #: history and is not read, and the checker's own test uses made-up identifiers.
+#: A token with a prefix of ``openspec/spec-ids.yaml`` names a requirement of
+#: this binding, and each file under ``openspec/changes/*/specs/`` is a delta
+#: of an active change: neither is a citation of the pinned artifact.
 _TEXT_ROOTS = ("src", "scripts", "tests", ".agents", "openspec", "docs")
 _TEXT_FILES = ("README.md", "DEVELOPING.md", "AGENTS.md", "PERFORMANCE.md")
 _TEXT_SUFFIXES = {".py", ".md", ".json", ".toml", ".yml", ".yaml"}
@@ -134,12 +139,32 @@ def marker_citations(
     return cited, errors
 
 
+def binding_prefixes(root: Path = REPO) -> frozenset[str]:
+    """Return the prefixes of the binding ledger ``openspec/spec-ids.yaml``."""
+    ledger = root / "openspec" / "spec-ids.yaml"
+    if not ledger.is_file():
+        return frozenset()
+    data = yaml.safe_load(ledger.read_text("utf-8")) or {}
+    return frozenset(data.get("prefixes") or {})
+
+
+def _is_change_delta(relative: Path) -> bool:
+    """Return True for a file under ``openspec/changes/<change>/specs/``."""
+    parts = relative.parts
+    return (
+        parts[:2] == ("openspec", "changes") and len(parts) > 3 and parts[3] == "specs"
+    )
+
+
 def text_citations(root: Path = REPO) -> dict[str, list[str]]:
     """Return the scenario identifiers that the repository text names, with places.
 
     The text is the source, the scripts, the tests, the summaries, and the
     top-level documents. It finds a stale citation in a docstring or a comment.
+    A token with a prefix of the binding ledger, and a delta file of an active
+    change, are not read as citations of the pinned artifact.
     """
+    prefixes = binding_prefixes(root)
     files: list[Path] = [root / name for name in _TEXT_FILES]
     for name in _TEXT_ROOTS:
         files.extend(p for p in (root / name).rglob("*") if p.is_file())
@@ -149,12 +174,15 @@ def text_citations(root: Path = REPO) -> dict[str, list[str]]:
             path.suffix not in _TEXT_SUFFIXES
             or _SKIP_PARTS & set(path.parts)
             or path.name in _SKIP_FILES
+            or _is_change_delta(path.relative_to(root))
             or not path.is_file()
         ):
             continue
         text = path.read_text("utf-8", errors="replace")
         for number, line in enumerate(text.splitlines(), start=1):
             for token in _SCENARIO_TOKEN.findall(line):
+                if token[:3] in prefixes:
+                    continue
                 found.setdefault(token, []).append(
                     f"{path.relative_to(root).as_posix()}:{number}"
                 )
