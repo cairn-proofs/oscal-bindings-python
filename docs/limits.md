@@ -13,6 +13,14 @@ The parse operations apply six documented limits (PRS-010 of the spec store). An
 
 pydantic-core's JSON parser sets the two JSON limits, and the binding cannot change them. The YAML depth limit is lower than the JSON depth limit, so deep YAML input always gets the YAML depth error. For a JSON limit, the entry's `line` and `column` give the position in the JSON text, and `column` counts UTF-8 bytes. For a YAML input, they give the position in the YAML source. No limit bounds the input size. See [Performance](limits.md#performance) for the memory that a parse uses.
 
+## Thread stack size
+
+The depth limits do not bound the native stack that a parse or a serialization uses. pydantic-core validates and serializes nested models by recursion in native code. In a thread with a small stack, a valid document that is inside the JSON depth limit can end the whole Python process with a signal (a bus error or a segmentation fault). The caller gets no exception to catch, and the binding cannot catch it. A thread with the default stack size, and the main thread, are not affected in the cases that were measured.
+
+The deepest type that was measured is a catalog with nested `groups`. On macOS (arm64, pydantic 2.14.2, pydantic-core 2.50.2), with a thread stack of 512 KB, `parse_oscal` parsed 66 or 67 nested groups on Python 3.11 to 3.14 and died above that. With 768 KB or more, it parsed all 99 nested groups, the deepest catalog of this shape that the JSON depth limit accepts. With 128 KB it parsed 16 groups. `model_dump_json()` of a parsed document in a 512 KB thread survived 55 to 62 nested groups, depending on the Python version. Above that, it died, except on Python 3.14, which raised `PydanticSerializationError` from a `RecursionError`. The measurements do not cover Linux, `validate_element`, the YAML operations, or other recursive types such as nested controls and parts.
+
+To parse or serialize untrusted or deeply nested documents in a thread, set the stack size of the thread with `threading.stack_size()` before the thread starts. Use at least 1 MB, and test with the deepest document that your input can hold. Where the stack size is a platform setting (for example a worker thread of a server, or a C library that starts the thread), set it there. A parse in the main thread of a process with the usual 8 MB stack needs no change. Issue [#107](https://github.com/cairn-proofs/oscal-bindings-python/issues/107) tracks the crash.
+
 ## Element validation
 
 `validate_element` applies one documented limit (ELV-004 of the spec store), the depth of an element. It has no limit on the number of failures: the result lists every failure.
