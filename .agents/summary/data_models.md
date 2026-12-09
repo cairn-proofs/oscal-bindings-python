@@ -90,7 +90,7 @@ These recur across document types:
 | Datetimes | `OscalDateTimeWithTimezone` (`v1/_datatypes.py`): an `OscalDateTime` (`v1/_datetime.py`) whose input string must match the OSCAL pattern; in Python input a `datetime` must serialize to text that matches it. The value is a `datetime` subclass that keeps every fraction digit of the text ([#19](https://github.com/cairn-proofs/oscal-bindings-python/issues/19)); equality, order, and hash count them, and a difference of two values is a `timedelta` of microseconds |
 | URIs | `OscalUri`: a `str` that matches the OSCAL pattern and the RFC 3986 `URI` grammar; each scheme is valid; the value is the input text, so a serialization writes it as given |
 | URI references | `OscalUriReference`: a `str` that matches the RFC 3986 `URI-reference` grammar; the value is the input text |
-| Emails | `OscalEmailAddress`: a `str` that matches both OSCAL patterns and the RFC 5321 `Mailbox` grammar with the RFC 6531 extension (non-ASCII, one-label domains); the value is the input text, so case and form are kept |
+| Emails | `OscalEmailAddress`: a `str` that matches both OSCAL patterns and the PRS-018 control-character rule (no character from U+0000 to U+001F or U+007F), with no other format rule; the value is the input text, so case and form are kept |
 
 ## Naming
 
