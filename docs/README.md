@@ -9,6 +9,7 @@ The [README](../README.md) has the quick start. These pages hold the details.
 | [Building and serializing models](models.md) | Back-matter builders, field names vs. OSCAL names, serialization defaults |
 | [Datetimes](datetimes.md) | `OscalDateTime` and fraction digits |
 | [YAML](yaml.md) | The YAML functions, scalar typing, YAML limits |
+| [Profile resolution](profile-resolution.md) | `resolve_profile`, the `Catalog` result, the `uuid`, and the errors |
 | [Errors](errors.md) | `OscalParseError` entries and the error categories |
 | [Resource limits](limits.md) | Every parse limit, and garbage-collection tuning |
 

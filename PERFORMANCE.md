@@ -15,6 +15,7 @@ Absolute times depend on the machine, so compare ratios. Each section names its 
 - [Duplicate-key check](#duplicate-key-check)
 - [Constraint evaluation](#constraint-evaluation)
 - [Reference resolution](#reference-resolution)
+- [Profile resolution](#profile-resolution)
 - [Design changes with a measured effect](#design-changes-with-a-measured-effect)
 - [How to measure](#how-to-measure)
 
@@ -207,6 +208,19 @@ Python 3.14.8. `resolve_link` (#113) takes a `link` location of one typed docume
 
 A loop that resolves each of the 838 links takes about 62 s. The library keeps no cache between calls, on purpose: the models are mutable, so a cache that keys on the document would return the links of an earlier state after the caller edits the document. A caller that resolves many links of a document that it does not change can read the back-matter resources once and look up the UUIDs itself.
 
+## Profile resolution
+
+Python 3.14.8, pydantic 2.14.2, pydantic-core 2.50.2, Apple M4 Max. `resolve_profile` (#114) resolves one profile against the catalog. Each call parses the catalog target against the schema, selects the controls, merges, applies the `modify` section, prunes, derives the `uuid`, and checks the result against the schema. The resolver gives the bytes of the catalog from memory, so no time is a file read. The profiles are the four SP 800-53 rev5 baseline profiles of the NIST content. Each imports the rev5 catalog (10.4 MB) and uses `as-is` merging. Each time is the median of 7 runs after one warm-up (`scripts/bench_resolve_profile.py`).
+
+| Baseline | Controls in the result | GC on | GC off |
+|---|---:|---:|---:|
+| LOW | 149 | 203 ms | 177 ms |
+| MODERATE | 287 | 241 ms | 210 ms |
+| HIGH | 370 | 260 ms | 230 ms |
+| PRIVACY | 102 | 185 ms | 158 ms |
+
+The library keeps no cache between calls. A caller that resolves one profile many times can keep the result.
+
 ## Design changes with a measured effect
 
 | Change | Effect | Measured on |
@@ -221,5 +235,6 @@ A loop that resolves each of the 838 links takes about 62 s. The library keeps n
 - `hatch run python scripts/bench_serialization.py` reports parse and serialize time, with the GC enabled and disabled.
 - `hatch run python scripts/bench_constraints.py` reports the parse time with and without the constraint step, the time of its stages, and the traced peak, with the GC enabled and disabled.
 - `hatch run python scripts/bench_resolve_link.py` reports the cost of one `resolve_link` call and its two steps, with the GC enabled and disabled.
+- `hatch run python scripts/bench_resolve_profile.py` reports the cost of one `resolve_profile` call on each of the four SP 800-53 rev5 baseline profiles, with the GC enabled and disabled.
 - `hatch run python scripts/bench_memory.py` reports the peak memory of the rows in [Memory](#memory). Both scripts read the catalog from `tests/.corpus_cache/`, which the first run of `hatch test` fills. Pass `--catalog` or `--catalog-dir` to use another copy.
 - Timing is not a CI test: four Pythons under xdist make it flaky. A pull request reports before and after numbers instead, with the GC enabled and disabled, and a change that claims a speedup states its numeric target first.

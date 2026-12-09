@@ -55,6 +55,7 @@ from oscal_bindings.v1.models import (
 from oscal_bindings.v1.parser import (
     OscalDocumentTypeMismatchError,
     OscalReadError,
+    _parse_json,
     parse_oscal,
 )
 
@@ -154,10 +155,19 @@ class _UriParts(NamedTuple):
 
 
 class _ResolutionContext(NamedTuple):
-    """The resolver and cache of one top-level operation."""
+    """The resolver and cache of one top-level operation.
+
+    `before_read` is a hook of profile resolution (PRR-042). It takes the
+    absolute URI that the operation gives to the resolver, and the operation
+    calls it before each resolver call. An exception that it raises reaches the
+    caller unchanged. `check_constraints` is `False` for profile resolution, which
+    checks each target against the schema only (PRR-002).
+    """
 
     resolver: _Resolver
     imports: dict[int, tuple[OscalDocument, str | None]]
+    before_read: Callable[[str], None] | None = None
+    check_constraints: bool = True
 
 
 class _Candidate(NamedTuple):
@@ -412,18 +422,26 @@ def _call_resolver(resolver: _Resolver, uri: str) -> tuple[bytes, str]:
     return content, retrieval_uri
 
 
-def _parse_target(content: bytes) -> OscalDocument:
-    """Parse JSON when the first significant byte is `{`, otherwise YAML."""
+def _parse_target(content: bytes, *, check_constraints: bool = True) -> OscalDocument:
+    """Parse JSON when the first significant byte is `{`, otherwise YAML.
+
+    With `check_constraints` false, the parse checks the schema and not the
+    constraint manifest.
+    """
     start = len(_UTF8_BOM) if content.startswith(_UTF8_BOM) else 0
     while start < len(content) and content[start] in _JSON_SPACE:
         start += 1
     if start < len(content) and content[start] == ord("{"):
-        return parse_oscal(content[start:])
+        if check_constraints:
+            return parse_oscal(content[start:])
+        return _parse_json(
+            content[start:], check_duplicate_keys=True, check_constraints=False
+        )
     from oscal_bindings.v1.extensions.yaml_io import (  # noqa: PLC0415
-        parse_oscal_yaml,
+        _parse_oscal_yaml,
     )
 
-    return parse_oscal_yaml(content[start:])
+    return _parse_oscal_yaml(content[start:], check_constraints=check_constraints)
 
 
 def _media_kind(media_type: str | None) -> str:
@@ -558,16 +576,23 @@ def _read_resource(
         raise OscalReferenceError(msg)
     if selected.base64 is not None:
         content = _decode_base64(selected.base64.value)
-        return _parse_target(content), base_uri
+        return _parse_target(
+            content, check_constraints=context.check_constraints
+        ), base_uri
 
     rlink = selected.rlink
     if rlink is None:  # pragma: no cover - the candidate invariant prevents it
         msg = "selected resource candidate has no value"
         raise OscalReferenceError(msg)
     uri = _resolve_uri(rlink.href, base_uri)
+    if context.before_read is not None:
+        context.before_read(uri)
     content, retrieval_uri = _call_resolver(context.resolver, uri)
     _check_hashes(rlink, content)
-    return _parse_target(content), retrieval_uri
+    return (
+        _parse_target(content, check_constraints=context.check_constraints),
+        retrieval_uri,
+    )
 
 
 def _resolve_import_owner(
@@ -592,8 +617,10 @@ def _resolve_import_owner(
         target, target_base = _read_resource(resource, resource_base, context)
     else:
         target_uri = _resolve_uri(href, base_uri)
+        if context.before_read is not None:
+            context.before_read(target_uri)
         content, target_base = _call_resolver(context.resolver, target_uri)
-        target = _parse_target(content)
+        target = _parse_target(content, check_constraints=context.check_constraints)
 
     allowed = next(
         allowed

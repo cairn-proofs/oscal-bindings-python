@@ -83,6 +83,7 @@ PUBLISHED_ALL = frozenset(
         "resolve_document_link",
         "resolve_import",
         "resolve_link",
+        "resolve_profile",
         "serialize_oscal",
         "serialize_oscal_yaml",
         "validate_element",

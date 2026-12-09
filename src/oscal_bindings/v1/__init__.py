@@ -103,6 +103,7 @@ from .parser import (
     serialize_oscal,
     validate_oscal,
 )
+from .profile_resolution import resolve_profile
 from .reference_resolution import (
     resolve_document_link,
     resolve_import,
@@ -173,6 +174,7 @@ __all__ = [
     "resolve_document_link",
     "resolve_import",
     "resolve_link",
+    "resolve_profile",
     "serialize_oscal",
     "serialize_oscal_yaml",
     "validate_element",

@@ -26,6 +26,8 @@ from oscal_bindings.v1.reference_resolution import (
     _document_wrapper,
     _json_value,
     _media_kind,
+    _ResolutionContext,
+    _resolve_import_owner,
     _resolve_uri,
 )
 
@@ -1018,3 +1020,62 @@ def test_document_link_type_guard_matches_ssp_metaschema_doc_call() -> None:
         "doc(system-implementation/leveraged-authorization/"
         "link[@rel='system-security-plan']/@href)/system-security-plan"
     ) in metaschema
+
+
+# --- The before_read hook of profile resolution ---------------------------------
+
+
+class _HookRun(NamedTuple):
+    order: list[str]
+    context: _ResolutionContext
+    wrapper: object
+
+
+def _hook_run(
+    text: str, hook_error: Exception | None = None, *, base: str | None = None
+) -> _HookRun:
+    """Resolve the first import of a profile, and log the hook and the resolver."""
+    order: list[str] = []
+
+    def resolver(uri: str) -> tuple[bytes, str]:
+        order.append(f"resolver {uri}")
+        return _catalog_bytes(), uri
+
+    def hook(uri: str) -> None:
+        order.append(f"hook {uri}")
+        if hook_error is not None:
+            raise hook_error
+
+    wrapper = ob.parse_oscal(text).root
+    context = _ResolutionContext(resolver=resolver, imports={}, before_read=hook)
+    owner = wrapper.profile.imports[0]
+    _resolve_import_owner(wrapper, base, owner, context)
+    return _HookRun(order, context, wrapper)
+
+
+def test_before_read_runs_before_the_resolver_for_an_href_import() -> None:
+    run = _hook_run(_profile_text("https://example.com/catalog.json"))
+    assert run.order == [
+        "hook https://example.com/catalog.json",
+        "resolver https://example.com/catalog.json",
+    ]
+
+
+def test_before_read_runs_before_the_resolver_for_an_rlink_import() -> None:
+    resource = _resource(rlinks=[{"href": "https://example.com/catalog.json"}])
+    run = _hook_run(_profile_with_resource(resource))
+    assert run.order == [
+        "hook https://example.com/catalog.json",
+        "resolver https://example.com/catalog.json",
+    ]
+
+
+def test_before_read_exception_reaches_the_caller_unchanged() -> None:
+    error = RuntimeError("stop")
+    with pytest.raises(RuntimeError) as caught:
+        _hook_run(_profile_text("https://example.com/catalog.json"), error)
+    assert caught.value is error
+
+
+def test_context_has_no_hook_by_default() -> None:
+    assert _ResolutionContext(resolver=_capture()[1], imports={}).before_read is None

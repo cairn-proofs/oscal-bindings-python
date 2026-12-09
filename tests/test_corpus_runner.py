@@ -6,8 +6,9 @@ runner shows even when the binding offers no operation yet:
 
 1. The resolver that a case builds from its ``resolver`` table, and the comparison
    of the recorded requests (``tests/support/corpus_resolver.py``).
-2. The adapters of the five operations that the binding does not offer yet, with
-   fake operations, and the lookup of an operation by name.
+2. The adapters of the five operations of reference resolution, profile resolution,
+   and remote constraints, with fake operations, and the lookup of an operation
+   by name.
 3. The skip of a case by its ``yaml`` field, and the detail test.
 4. The corpus result file, and the guard that only the controller writes it.
 """
@@ -36,7 +37,6 @@ from support.corpus_resolver import (
     yaml_mismatch,
 )
 from support.expected_failures import (
-    PROFILES_ISSUE,
     REMOTE_CONSTRAINTS_ISSUE,
     expected_failures,
 )
@@ -329,7 +329,6 @@ def test_each_rule_selects_a_case_by_its_operation() -> None:
         {"id": "t", "operation": "resolve-import", "yaml": True},
     ]
     assert expected_failures(cases) == {
-        "p": PROFILES_ISSUE,
         "r": REMOTE_CONSTRAINTS_ISSUE,
         "r2": REMOTE_CONSTRAINTS_ISSUE,
     }

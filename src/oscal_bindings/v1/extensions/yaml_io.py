@@ -156,10 +156,15 @@ def parse_oscal_yaml(data: str | bytes) -> OscalDocument:
             one entry.
         ImportError: The ``yaml`` extra is not installed.
     """
+    return _parse_oscal_yaml(data, check_constraints=True)
+
+
+def _parse_oscal_yaml(data: str | bytes, *, check_constraints: bool) -> OscalDocument:
+    """Implement `parse_oscal_yaml`, with or without the constraint check."""
     _require_yaml()
     from oscal_bindings.v1.extensions import _yaml_loader  # noqa: PLC0415
 
-    return _yaml_loader.parse_oscal_yaml(data)
+    return _yaml_loader.parse_oscal_yaml(data, check_constraints=check_constraints)
 
 
 def parse_oscal_yaml_file(path: Path | str) -> OscalDocument:

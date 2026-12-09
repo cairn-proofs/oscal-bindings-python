@@ -32,6 +32,9 @@ prefixes:
   PEE:
     capability: parse-error-entries
     next: 3
+  PSL:
+    capability: profile-operation-surface
+    next: 7
   PYB:
     capability: binding-conformance-record
     next: 5
