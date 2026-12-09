@@ -22,7 +22,7 @@ prefixes:
     next: 6
   ERT:
     capability: error-tests
-    next: 5
+    next: 6
   FLC:
     capability: failure-locations
     next: 3
@@ -37,4 +37,19 @@ prefixes:
     next: 10
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.
-retired: []
+retired:
+  - id: ERT-001.04
+    reason: >-
+      ERT-001 held eight categories, which exceeds the length limit of a requirement. ERT-005 holds the categories
+      not-found, read error, builder error and limit exceeded.
+    replaced_by: ERT-005.01
+  - id: ERT-001.05
+    reason: >-
+      ERT-001 held eight categories, which exceeds the length limit of a requirement. ERT-005 holds the categories
+      not-found, read error, builder error and limit exceeded.
+    replaced_by: ERT-005.02
+  - id: ERT-001.06
+    reason: >-
+      ERT-001 held eight categories, which exceeds the length limit of a requirement. ERT-005 holds the categories
+      not-found, read error, builder error and limit exceeded.
+    replaced_by: ERT-005.03

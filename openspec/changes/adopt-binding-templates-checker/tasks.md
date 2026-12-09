@@ -41,28 +41,30 @@ commit message names issue #103 and says which checks passed.
   identifiers and the scanner change. A failure of `test_spec_coverage.py` that names a git-ignored file under
   `.agents/` is not caused by this change: report it and do not edit those files.
 
+- [x] 2.5 Split the first requirement of `error-tests` (decision 15 of the design). Verify with `openspec validate --all
+  --strict` and with the checker, which both exit 0. Commit with the task 3.6 commit.
 ## 3. Record, hook and tests
 
-- [ ] 3.1 Set one status for each requirement of `openspec/requirements.json` of the archive, with the rule of decision
+- [x] 3.1 Set one status for each requirement of `openspec/requirements.json` of the archive, with the rule of decision
   7 of the design. Remove from `operations` each citation of a requirement that is `not-implemented`. Run the checker
   with `--write`, so that `badge` matches the statuses. Verify with the checker that no status, citation or badge
   failure remains.
-- [ ] 3.2 Delete `spec-pin.json`. Remove it from `only-include` in `pyproject.toml`. Delete
+- [x] 3.2 Delete `spec-pin.json`. Remove it from `only-include` in `pyproject.toml`. Delete
   `tests/test_spec_pin_sticker.py`. Replace the first badge of the `README.md` badge row with the sticker URL of
   `docs/sticker.md` of the archive (decision 12 of the design).
-- [ ] 3.3 Add `tests/test_binding_record.py` with tests 9.1 to 9.4 of decision 9 of the design. Verify with
+- [x] 3.3 Add `tests/test_binding_record.py` with tests 9.1 to 9.4 of decision 9 of the design. Verify with
   `hatch test -- tests/test_binding_record.py`. Verify that the hook test fails when the stub archive hash is made to
   match, by reading the test once with the hash check removed from a temporary copy of the hook.
-- [ ] 3.4 Handle the `KNOWN GAP #103` records (decision 11 of the design). Cite or re-record each of the 20 scenarios.
+- [x] 3.4 Handle the `KNOWN GAP #103` records (decision 11 of the design). Cite or re-record each of the 20 scenarios.
   Then apply decision 7 again: a requirement whose scenarios no longer have a `KNOWN GAP` record is `implemented`. Run
   the checker with `--write`. Verify with `hatch test -- tests/test_spec_coverage.py tests/test_traceability.py
   tests/test_conformance.py tests/test_binding_record.py`, and with the checker, which reports no failure.
-- [ ] 3.5 Update `DEVELOPING.md` ("Moving the pin to a new spec artifact", step 6, and the reviewer list) and the
+- [x] 3.5 Update `DEVELOPING.md` ("Moving the pin to a new spec artifact", step 6, and the reviewer list) and the
   directory map and the pin paragraph of `AGENTS.md` (decision 14 of the design). Remove the sentence of `AGENTS.md` that
   says `test_record_conforms_to_store_schema` is a strict xfail of #103. State the one command that turns the hook
   on. Verify with `grep -rn "spec-pin" --include=*.md . --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=archive`,
   which prints no live reference.
-- [ ] 3.6 Run `hatch test --all > tmp/test.log 2>&1; echo "EXIT: $?"`. Verify exit 0, then commit with
+- [x] 3.6 Run `hatch test --all > tmp/test.log 2>&1; echo "EXIT: $?"`. Verify exit 0, then commit with
   `git -c core.hooksPath=.githooks commit`. Verify that the hook ran and passed.
 
 ## 4. README sticker and corpus result

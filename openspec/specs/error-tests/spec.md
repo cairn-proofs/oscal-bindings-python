@@ -14,11 +14,6 @@ For each category in this list, an error SHALL be in the category exactly when i
 2. Document-type mismatch: `OscalDocumentTypeMismatchError`, a subclass of `OscalParseError`.
 3. Unknown element type: `OscalUnknownElementTypeError`, which is not a subclass of `OscalParseError`.
 4. Access error: `OscalAccessError`.
-5. Not-found: `FileNotFoundError`.
-6. Read error: `OscalReadError`, a subclass of `OSError`, which is not a subclass of `OscalParseError` or of
-   `FileNotFoundError`.
-7. Builder error: `OscalBuilderError`, a subclass of `ValueError`, which is not a subclass of `OscalParseError`.
-8. Limit exceeded: `OscalLimitExceededError`, which is not a subclass of `OscalParseError`.
 
 A caller tests a category with `isinstance`.
 
@@ -36,23 +31,6 @@ A caller tests a category with `isinstance`.
 
 - **WHEN** the caller validates an element with an element type that the binding does not recognize
 - **THEN** the error is an instance of `OscalUnknownElementTypeError` and not an instance of `OscalParseError`
-
-#### Scenario: ERT-001.04 A read error is not a parse error or a not-found error
-
-- **WHEN** the caller parses a file at a path that is a directory
-- **THEN** the error is an instance of `OscalReadError` and an instance of `OSError`
-- **AND** the error is not an instance of `OscalParseError` and not an instance of `FileNotFoundError`
-
-#### Scenario: ERT-001.05 A builder error is a value error and not a parse error
-
-- **WHEN** the caller builds a hash with the algorithm ` SHA-256`, which has a leading space
-- **THEN** the error is an instance of `OscalBuilderError` and an instance of `ValueError`
-- **AND** the error is not an instance of `OscalParseError`
-
-#### Scenario: ERT-001.06 A limit-exceeded error is not a parse error
-
-- **WHEN** the caller validates an element that nests deeper than the documented element depth limit
-- **THEN** the error is an instance of `OscalLimitExceededError` and not an instance of `OscalParseError`
 
 ### Requirement: ERT-002 A file-path parse finds the category of a read failure from the read
 
@@ -153,3 +131,27 @@ subclasses, and `OscalLimitExceededError` have the attribute. For an error of an
 - **WHEN** the caller parses a YAML input with a number of more digits than the digit limit
 - **AND** the schema names a number type at the location of the number
 - **THEN** the `limit` of the parse error is `json_digits`
+
+### Requirement: ERT-005 The class of a not-found, read, builder or limit error is its category
+An error SHALL be in each category of this list exactly when `isinstance` finds it an instance of the class:
+1. Not-found: `FileNotFoundError`.
+2. Read error: `OscalReadError`, a subclass of `OSError`, which is not a subclass of `OscalParseError` or of
+   `FileNotFoundError`.
+3. Builder error: `OscalBuilderError`, a subclass of `ValueError`, which is not a subclass of `OscalParseError`.
+4. Limit exceeded: `OscalLimitExceededError`, which is not a subclass of `OscalParseError`.
+#### Scenario: ERT-005.01 A read error is not a parse error or a not-found error
+
+- **WHEN** the caller parses a file at a path that is a directory
+- **THEN** the error is an instance of `OscalReadError` and an instance of `OSError`
+- **AND** the error is not an instance of `OscalParseError` and not an instance of `FileNotFoundError`
+
+#### Scenario: ERT-005.02 A builder error is a value error and not a parse error
+
+- **WHEN** the caller builds a hash with the algorithm ` SHA-256`, which has a leading space
+- **THEN** the error is an instance of `OscalBuilderError` and an instance of `ValueError`
+- **AND** the error is not an instance of `OscalParseError`
+
+#### Scenario: ERT-005.03 A limit-exceeded error is not a parse error
+
+- **WHEN** the caller validates an element that nests deeper than the documented element depth limit
+- **THEN** the error is an instance of `OscalLimitExceededError` and not an instance of `OscalParseError`

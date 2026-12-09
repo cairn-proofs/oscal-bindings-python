@@ -75,9 +75,10 @@ See [proposal.md](proposal.md#why) for the motivation. These facts shape the app
    require. The ten other entries are written with the identifiers, in the commit that edits the main specs.
 6. **The identifiers of the ten main specs are a direct edit of the headings.** An OpenSpec delta cannot rename a
    scenario. Each requirement heading gets `<PREFIX>-NNN` in reading order. Each scenario heading gets
-   `<PREFIX>-NNN.MM`. No requirement text changes. The checker can then report a citation of a requirement that the
-   contract store implements, or an order that breaks the citation rule. The implementer fixes each report with the
-   smallest edit of text or order that keeps the meaning, and lists each such edit in the commit message.
+   `<PREFIX>-NNN.MM`. No requirement text changes, with the one exception of decision 15. The checker can then report a
+   citation of a requirement that the contract store implements, or an order that breaks the citation rule. The
+   implementer fixes each report with the smallest edit of text or order that keeps the meaning, and lists each such
+   edit in the commit message.
 7. **The record statuses follow one rule.** A requirement is `not-implemented` when a corpus case that an
    expected-failure rule selects cites it, or when `tests/support/spec_not_applicable.py` records one of its scenarios
    with a reason that starts with `KNOWN GAP`. Every other requirement of the index is `implemented`. The record cites
@@ -133,6 +134,16 @@ See [proposal.md](proposal.md#why) for the motivation. These facts shape the app
     install script from the new archive, and run the checker with `--write`. `AGENTS.md` and `DEVELOPING.md` say that
     `scripts/spec_artifact.py` and the record each hold the sha256, and that a test compares them.
 
+15. **The first requirement of `error-tests` is split in two.** It holds eight categories in 802 characters. The limit
+    of `openspec validate --all --strict` is 500, and the pre-commit hook runs that command, so the hook fails on the
+    existing text. The requirement keeps the categories parse error, document-type mismatch, unknown element type and
+    access error. A new requirement, the fifth of `error-tests`, takes not-found, read error, builder error and limit
+    exceeded. The wording of each category stays. The three scenarios about the second group cannot be renamed or
+    removed in place, so the new requirement holds them with new identifiers, and the ledger retires the old three
+    with `replaced_by`. `next` of the prefix becomes 6. No test, corpus case, record entry or document cites these
+    scenarios, so no citation changes. The library behavior does not change. Alternatives: a data file that holds the
+    list, which adds a file and a test for a limit of the validator; a hook that skips the validation, which AGENTS.md
+    forbids.
 ## Risks / Trade-offs
 
 1. [The checker reports failures on the ten existing specs that this design cannot predict] → Decision 6 lets the

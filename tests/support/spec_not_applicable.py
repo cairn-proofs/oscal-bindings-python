@@ -24,12 +24,9 @@ NOT_APPLICABLE: dict[str, str] = {
     # -- backmatter-builders ------------------------------------------------------
     # -- binding-surface ----------------------------------------------------------
     "SRF-010.01": (
-        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
-        "rejects a binding-local requirement that uses a store prefix."
-    ),
-    "SRF-010.02": (
-        "KNOWN GAP #103: the binding has no binding checker yet, so no check "
-        "accepts a binding-local requirement with a prefix of the binding."
+        "The binding checker of the pinned archive implements the rule, and this "
+        "binding runs that checker without a change. No test of this binding "
+        "gives it a requirement with a prefix of the contract store."
     ),
     "SRF-002.01": (
         "A rule that classifies an example operation: this binding exposes "
@@ -49,80 +46,59 @@ NOT_APPLICABLE: dict[str, str] = {
         "operation exists that could need deprecation."
     ),
     "SRF-015.01": (
-        "KNOWN GAP #103: the record is at format 1 and the binding has no binding "
-        "checker yet, so no test shows that a record without a pin is invalid."
+        "The binding checker of the pinned archive validates the record against "
+        "the JSON Schema of the archive, and this binding runs that checker "
+        "without a change. No test of this binding gives it a record without a pin."
     ),
     "SRF-015.02": (
-        "KNOWN GAP #103: the record is at format 1 and the binding has no binding "
-        "checker yet, so no test shows that a record without a corpus result is "
-        "valid."
-    ),
-    "SRF-016.01": (
-        "KNOWN GAP #103: the record has no member requirements yet, so no test "
-        "shows that it holds one status for each requirement of the index."
+        "The binding checker of the pinned archive validates the record against "
+        "the JSON Schema of the archive, and this binding runs that checker "
+        "without a change. No test of this binding gives it a record without a "
+        "corpus result, and the record of this binding has one."
     ),
     "SRF-016.02": (
-        "KNOWN GAP #103: the record has no member requirements yet, so no test "
-        "shows that a status for a requirement of the contract store is invalid."
-    ),
-    "SRF-016.03": (
-        "KNOWN GAP #103: the record has no member requirements yet, so no test "
-        "shows that a cited requirement with the status not-implemented is "
-        "invalid."
-    ),
-    "SRF-017.01": (
-        "KNOWN GAP #103: the record has no badge yet, so no test shows the badge "
-        "with both shares."
+        "The binding checker of the pinned archive rejects a status for an "
+        "identifier that the index lacks, and this binding runs that checker "
+        "without a change. No test of this binding gives it such a status."
     ),
     "SRF-017.02": (
-        "KNOWN GAP #103: the record has no badge yet, so no test shows the badge "
-        "of a record without a corpus result."
+        "The binding checker of the pinned archive computes the badge of a record "
+        "without a corpus result, and this binding runs that checker without a "
+        "change. The record of this binding has a corpus result."
     ),
     "SRF-017.03": (
-        "KNOWN GAP #103: the record has no badge yet, so no test shows that the "
-        "expected failures leave the pass share and stay visible."
+        "The binding checker of the pinned archive computes the pass share and "
+        "the number of expected failures, and this binding runs that checker "
+        "without a change. No test of this binding gives it the counts of the "
+        "scenario."
     ),
     "SRF-017.04": (
-        "KNOWN GAP #103: the record has no badge yet, so no test shows that a "
-        "share rounds down."
+        "The binding checker of the pinned archive rounds each share down, and "
+        "this binding runs that checker without a change. No test of this binding "
+        "gives it the statuses of the scenario."
     ),
     "SRF-017.05": (
-        "KNOWN GAP #103: the record has no badge yet, so no test shows the "
-        "implemented share of a record without statuses."
-    ),
-    "SRF-018.01": (
-        "KNOWN GAP #103: the record has no corpus member yet, so no test shows "
-        "that corpus.expected holds the case of an expected failure."
+        "The binding checker of the pinned archive gives 0 for a record without "
+        "statuses, and this binding runs that checker without a change. The "
+        "record of this binding has a status for each requirement."
     ),
     "SRF-018.02": (
-        "KNOWN GAP #103: the binding has no binding checker yet, so no test shows "
-        "that a record without a corpus member can show the sticker."
-    ),
-    "SRF-019.01": (
-        "KNOWN GAP #103: the record has no corpus member yet, so no test shows "
-        "that a count of another corpus is invalid."
-    ),
-    "SRF-019.02": (
-        "KNOWN GAP #103: the record has no corpus member yet, so no test shows "
-        "that an identifier that is not a case is invalid."
-    ),
-    "SRF-019.03": (
-        "KNOWN GAP #103: the record has no corpus member yet, so no test shows "
-        "that a case in both arrays is invalid."
+        "The binding checker of the pinned archive accepts a record without a "
+        "corpus member, and this binding runs that checker without a change. The "
+        "record of this binding has a corpus member."
     ),
     "SRF-020.01": (
-        "KNOWN GAP #103: the binding runs no shipped evaluator and its record has "
-        "no member evaluator yet, so no test shows that a record names the copy."
+        "Optional rule (SRF-020): the binding keeps no copy of the shipped "
+        "evaluator, so its record has no member evaluator."
     ),
     "SRF-020.02": (
-        "KNOWN GAP #103: the binding runs no shipped evaluator and its record has "
-        "no member evaluator yet, so no test shows that a member without a path "
-        "is invalid."
+        "Optional rule (SRF-020): the binding keeps no copy of the shipped "
+        "evaluator, so its record has no member evaluator."
     ),
     "SRF-020.03": (
-        "KNOWN GAP #103: the binding keeps no copy of the shipped evaluator yet, "
-        "so no test shows that a copy that differs from the pinned directory is "
-        "invalid."
+        "Optional rule (SRF-020): the binding keeps no copy of the shipped "
+        "evaluator, so there is no copy that could differ from the pinned "
+        "directory."
     ),
     # -- constraint-validation ----------------------------------------------------
     "CNS-027.01": (

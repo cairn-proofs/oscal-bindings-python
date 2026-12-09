@@ -18,7 +18,10 @@ all of this in place on purpose, and #103 owns it.
    `openspec/config.yaml`. Keep the old `AGENTS.md` text in its section "Binding notes".
 4. Add `openspec/spec-ids.yaml` with one binding prefix for each capability in `openspec/specs/`. No prefix is a
    prefix of the contract store ledger. Add an identifier to each binding-local requirement and scenario. An OpenSpec
-   delta cannot rename a scenario, so this one edit goes directly into the main specs.
+   delta cannot rename a scenario, so this one edit goes directly into the main specs. One requirement of
+   `error-tests` is longer than the 500 characters that `openspec validate --all --strict` allows, and the hook runs
+   that command. This change splits it in two: the requirement keeps four categories, and a new requirement takes the
+   other four. The three scenarios that move get new identifiers, and the ledger retires their old identifiers.
 5. Make `openspec/traceability.json` a record of format 2. `pin` holds the vendored archive path and its sha256. Each
    requirement of the store index has one status. The record holds no entry for a generated model type. The checker
    writes `badge`.
@@ -48,14 +51,15 @@ all of this in place on purpose, and #103 owns it.
 
 ### Modified Capabilities
 
-None. The ten existing specs get identifiers only. No requirement text changes, so no delta file applies to them.
+None. The ten existing specs get identifiers. The one split of a requirement of `error-tests` changes no behavior and
+no category. A delta cannot retire a scenario, so no delta file applies to them.
 
 ## Impact
 
 1. New files: `vendor/oscal-bindings-specs-0.11.0+oscal.1.2.3.tar.gz` (about 708 KB), `.githooks/pre-commit`,
    `openspec/spec-ids.yaml`.
 2. Changed files: `openspec/config.yaml`, `AGENTS.md`, `openspec/traceability.json`, `README.md`, `DEVELOPING.md`,
-   `pyproject.toml`, `openspec/specs/*/spec.md` (headings only), `tests/test_traceability.py`,
+   `pyproject.toml`, `openspec/specs/*/spec.md` (headings, and the split of one requirement of `error-tests`), `tests/test_traceability.py`,
    `tests/test_spec_coverage.py`, `tests/support/spec_scenarios.py`, `tests/support/spec_not_applicable.py`,
    `tests/support/expected_failures.py`, and the replacement of `tests/test_spec_pin_sticker.py` by the new
    `tests/test_binding_record.py`.
