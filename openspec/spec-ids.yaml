@@ -4,7 +4,37 @@
 # Update this file in the commit that syncs or archives a change into the main specs.
 
 # One entry for each capability in openspec/specs/: prefix -> { capability, next }.
-prefixes: {}
+prefixes:
+  CFF:
+    capability: constraint-failure-fields
+    next: 7
+  CMD:
+    capability: constraint-manifest-data
+    next: 4
+  DTC:
+    capability: datatype-constraints
+    next: 10
+  DTS:
+    capability: document-type-selection
+    next: 4
+  ERL:
+    capability: element-resource-limit
+    next: 6
+  ERT:
+    capability: error-tests
+    next: 5
+  FLC:
+    capability: failure-locations
+    next: 3
+  JRL:
+    capability: json-resource-limit
+    next: 8
+  PEE:
+    capability: parse-error-entries
+    next: 3
+  YRL:
+    capability: yaml-resource-limit
+    next: 10
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.
 retired: []

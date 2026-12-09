@@ -24,20 +24,20 @@ commit message names issue #103 and says which checks passed.
 
 ## 2. Identifiers and the ledger
 
-- [ ] 2.1 Make `tests/support/spec_scenarios.py` ignore a token whose prefix is in `openspec/spec-ids.yaml`, and ignore
+- [x] 2.1 Make `tests/support/spec_scenarios.py` ignore a token whose prefix is in `openspec/spec-ids.yaml`, and ignore
   each file under `openspec/changes/*/specs/` (decision 10 of the design). Add unit tests in
   `tests/test_spec_coverage.py` with a made-up ledger and a made-up change directory: a token with a binding prefix is
   ignored, a delta file of an active change is ignored, and a token with an unknown prefix in another file still fails.
   Verify with `hatch test -- tests/test_spec_coverage.py`.
-- [ ] 2.2 Write `openspec/spec-ids.yaml` with the ten prefixes of decision 5 of the design (not `PYB`), each with
+- [x] 2.2 Write `openspec/spec-ids.yaml` with the ten prefixes of decision 5 of the design (not `PYB`), each with
   `capability` and `next`. Add the identifier to each requirement heading and each scenario heading of the ten main
   specs. Verify that `grep -c "^### Requirement: [A-Z]\{3\}-[0-9]\{3\} "` over each file equals its number of requirements,
   and that the same holds for the scenarios.
-- [ ] 2.3 Run the binding checker (`node <extracted archive>/templates/binding/bin/check-binding.mjs --contract-store
+- [x] 2.3 Run the binding checker (`node <extracted archive>/templates/binding/bin/check-binding.mjs --contract-store
   <extracted archive>`) and fix each report on the specs with the smallest edit (decision 6 of the design). Verify that
   the checker reports no identifier, order or citation failure. The record failures from the missing statuses can remain
   until group 3.
-- [ ] 2.4 Run `hatch test --all > tmp/test.log 2>&1; echo "EXIT: $?"`. Verify exit 0, then commit the ledger, the
+- [x] 2.4 Run `hatch test --all > tmp/test.log 2>&1; echo "EXIT: $?"`. Verify exit 0, then commit the ledger, the
   identifiers and the scanner change. A failure of `test_spec_coverage.py` that names a git-ignored file under
   `.agents/` is not caused by this change: report it and do not edit those files.
 

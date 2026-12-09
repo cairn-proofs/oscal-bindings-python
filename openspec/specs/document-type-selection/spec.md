@@ -9,7 +9,7 @@ that the binding reports when the input names no document type.
 
 ## Requirements
 
-### Requirement: The root key selects one document type
+### Requirement: DTS-001 The root key selects one document type
 
 The contract rule for the document type of the parse failures is
 [PRS-013][prs-013].
@@ -20,29 +20,29 @@ For a JSON object input, the binding SHALL meet these conditions:
 2. For a fault inside the body of the selected document type, the `location` of the entry starts with the root key of
    that type.
 
-#### Scenario: A valid document parses to its type
+#### Scenario: DTS-001.01 A valid document parses to its type
 
 - **WHEN** the caller parses a valid OSCAL document of any of the eight document types
 - **THEN** the binding returns the typed document value of that type
 
-#### Scenario: A fault reports only errors of the selected type
+#### Scenario: DTS-001.02 A fault reports only errors of the selected type
 
 - **WHEN** the caller parses a catalog document in which one control has an `id` that is not a string
 - **THEN** each entry of the parse error has a location inside the catalog body
 - **AND** no entry states that a key of another document type is missing
 
-#### Scenario: The error location names the selected type
+#### Scenario: DTS-001.03 The error location names the selected type
 
 - **WHEN** the caller parses a catalog document whose body has a validation fault
 - **THEN** the `location` of each entry starts with `$['catalog']`
 
-#### Scenario: Two root keys select the first one
+#### Scenario: DTS-001.04 Two root keys select the first one
 
 - **WHEN** the caller parses a JSON object that has the key `catalog` and, after it, the key `profile`
 - **THEN** the binding reports a parse error with one entry, and its `location` is `$`
 - **AND** no entry is a failure of the Profile document type
 
-### Requirement: An input with no root key reports one error
+### Requirement: DTS-002 An input with no root key reports one error
 
 For an input that names no document type, as item 2 of
 [PRS-013][prs-013]
@@ -52,38 +52,38 @@ defines it, the binding SHALL report a parse error with exactly one entry. The e
 2. The location `$`.
 3. For a JSON object with one or more keys, a message that names the keys of the object.
 
-#### Scenario: An object with no known root key
+#### Scenario: DTS-002.01 An object with no known root key
 
 - **WHEN** the caller parses the JSON object `{"metadata": {}}`
 - **THEN** the binding reports a parse error with one entry of type `oscal_document_type` and the location `$`
 
-#### Scenario: A root key in the form of an internal field name
+#### Scenario: DTS-002.02 A root key in the form of an internal field name
 
 - **WHEN** the caller parses an assessment plan whose root key is `assessment_plan` in place of `assessment-plan`
 - **THEN** the binding reports a parse error with one entry of type `oscal_document_type` and the location `$`
 - **AND** the message of the entry names the key `assessment_plan`
 
-#### Scenario: A value that is not an object
+#### Scenario: DTS-002.03 A value that is not an object
 
 - **WHEN** the caller parses the JSON array `[]`
 - **THEN** the binding reports a parse error with one entry of type `oscal_document_type` and the location `$`
 
-#### Scenario: The validity check returns false
+#### Scenario: DTS-002.04 The validity check returns false
 
 - **WHEN** the caller runs the validity check on the JSON object `{"metadata": {}}`
 - **THEN** the check returns false and does not surface an error
 
-### Requirement: A document value is accepted as the document root
+### Requirement: DTS-003 A document value is accepted as the document root
 
 The binding SHALL accept a typed document value of each of the eight document types as the root of the document union.
 This applies when the caller constructs the document union from that value, and when the caller validates it.
 
-#### Scenario: Construct the document union from a catalog document value
+#### Scenario: DTS-003.01 Construct the document union from a catalog document value
 
 - **WHEN** the caller constructs the document union with a Catalog document value as its root
 - **THEN** the root of the result is that Catalog document value
 
-#### Scenario: Round trip through serialization
+#### Scenario: DTS-003.02 Round trip through serialization
 
 - **WHEN** the caller serializes a parsed document of any of the eight document types and parses the result
 - **THEN** the binding returns a document value equal to the first parsed value

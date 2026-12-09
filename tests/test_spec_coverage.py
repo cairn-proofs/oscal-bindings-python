@@ -193,6 +193,32 @@ class TestTheScanners:
         found = sc.text_citations(tmp_path)
         assert found == {"AAA-001.01": ["src/m.py:1"]}
 
+    def test_text_citations_ignore_a_binding_prefix_and_a_change_delta(
+        self, tmp_path: Path
+    ) -> None:
+        for name in sc._TEXT_FILES:  # noqa: SLF001
+            (tmp_path / name).write_text("", encoding="utf-8")
+        for name in sc._TEXT_ROOTS:  # noqa: SLF001
+            (tmp_path / name).mkdir(exist_ok=True)
+        (tmp_path / "openspec" / "spec-ids.yaml").write_text(
+            "prefixes:\n  AAA:\n    capability: alpha\n    next: 2\nretired: []\n",
+            encoding="utf-8",
+        )
+        change = tmp_path / "openspec" / "changes" / "c"
+        (change / "specs" / "beta").mkdir(parents=True)
+        (change / "specs" / "beta" / "spec.md").write_text(
+            "#### Scenario: BBB-001.01 new\n", encoding="utf-8"
+        )
+        (change / "design.md").write_text("See BBB-002.01.\n", encoding="utf-8")
+        (tmp_path / "src" / "m.py").write_text(
+            '"""Names AAA-001.01 and CCC-003.01."""\n', encoding="utf-8"
+        )
+        assert sc.binding_prefixes(tmp_path) == {"AAA"}
+        assert sc.text_citations(tmp_path) == {
+            "BBB-002.01": ["openspec/changes/c/design.md:1"],
+            "CCC-003.01": ["src/m.py:1"],
+        }
+
     def test_corpus_citations_ignore_a_case_that_the_runner_skips(
         self, tmp_path: Path
     ) -> None:
