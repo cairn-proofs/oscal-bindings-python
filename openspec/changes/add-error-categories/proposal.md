@@ -31,7 +31,7 @@ exist.
 ## Impact
 
 1. The public API gains three exception classes. This change removes no name and changes no existing behavior.
-2. The conformance category mapping recognizes all eleven categories of the pinned taxonomy.
+2. The conformance category mapping recognizes all ten categories of the pinned corpus.
 3. The public-surface snapshot and the error guide change with the API.
 4. The resolution operations keep their own issues. The traceability statuses of ERR-014, ERR-015, and ERR-016 stay
    `not-implemented` while their corpus cases remain expected failures for those issues.

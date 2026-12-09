@@ -19,7 +19,7 @@ only their public error categories. It also names them `OscalReferenceError`, `O
 
 1. Give each new category one public exception class with no parent category.
 2. Make the top-level and version-package API expose the same class objects through one public list.
-3. Make the conformance category map recognize all eleven categories.
+3. Make the conformance category map recognize all ten categories of the pinned corpus.
 4. Give each new contract scenario a test of the behavior that exists now.
 
 **Non-Goals:**
@@ -67,10 +67,11 @@ Add the three classes to `tests/test_conformance.py` and map them to `reference-
 corpus categories directly with the categories that `category()` returns.
 
 Keep `assert_category_tree` as the check that a new error belongs only to its own category. Add one test for each
-contract scenario ERR-014.01, ERR-015.01, and ERR-016.01 with the corresponding `@pytest.mark.spec` marker. Each test
-instantiates its category class and checks the category tree. The test cannot perform the unresolved reference or
-profile operation from the scenario. It checks the part that this binding now implements: category identity and the
-absence of a forbidden parent.
+contract scenario ERR-014.01, ERR-015.01, and ERR-016.01. Each test instantiates its category class and checks the
+category tree. The tests carry no `@pytest.mark.spec` marker: they do not run the resolution situation of the
+scenarios, and the pinned corpus cases already cite ERR-014.01, ERR-015.01, and ERR-016.01, so the contract scenarios
+stay covered. Each test checks the part that this binding now implements: category identity and the absence of a
+forbidden parent.
 
 The public-surface snapshot in `tests/support/version_package.py` gains the three names. The existing snapshot tests
 then check the top-level package, the version package, and object identity without a new test helper.
@@ -84,6 +85,11 @@ The record follows the rule of the archived `adopt-binding-templates-checker` de
 `not-implemented` while an expected-failure rule selects a corpus case that cites it. The
 expected-failure rules for the reference and profile operations still select the cases for ERR-014, ERR-015, and
 ERR-016. This change only adds classes, so the statuses remain `not-implemented`.
+
+Each new public class is a public operation, so SRF-003 requires one `operations` entry for it in
+`openspec/traceability.json`. Each entry cites `ERR-001`, the `implemented` requirement that lists the error
+categories. No entry cites ERR-014, ERR-015, or ERR-016, because SRF-016 requires each cited requirement to be
+`implemented`.
 
 ### D5: Document the public categories in the error guide
 
