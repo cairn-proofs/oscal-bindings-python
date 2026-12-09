@@ -186,31 +186,6 @@ grammar of RFC 3986.
 - **WHEN** the caller parses a document whose link `href` is `a` followed by LF and `b`
 - **THEN** parsing reports a parse error for that `href`
 
-### Requirement: DTC-008 An email-address value is a mailbox
-
-A field of the datatype email-address SHALL accept a value only when it matches the pattern of the datatype and is a
-mailbox by the `Mailbox` grammar of RFC 5321 as RFC 6531 extends it.
-
-#### Scenario: DTC-008.01 A one-label domain is accepted
-
-- **WHEN** the caller parses documents whose email addresses are `a@b` and `x@localhost`
-- **THEN** parsing accepts each document
-
-#### Scenario: DTC-008.02 A non-ASCII address is accepted
-
-- **WHEN** the caller parses a document whose email address is `ü@例え.jp`
-- **THEN** parsing accepts the document
-
-#### Scenario: DTC-008.03 A display name is rejected
-
-- **WHEN** the caller parses a document whose email address is `Name <a@example.com>`
-- **THEN** parsing reports a parse error for that address
-
-#### Scenario: DTC-008.04 Two at signs are rejected
-
-- **WHEN** the caller parses a document whose email address is `a@@b`
-- **THEN** parsing reports a parse error for that address
-
 ### Requirement: DTC-009 Each validation path applies the constraints
 
 Each check of this capability SHALL apply on each path that validates a value: a parse, the validation of an element,
