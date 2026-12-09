@@ -40,8 +40,11 @@ from oscal_bindings import (
     OscalBuilderError,
     OscalDoc,
     OscalDocumentTypeMismatchError,
+    OscalIntegrityError,
     OscalParseError,
     OscalReadError,
+    OscalReferenceError,
+    OscalResolutionError,
     OscalUnknownElementTypeError,
 )
 from oscal_bindings.models import BackMatterResourceRlink, DocumentId, Hash
@@ -80,6 +83,9 @@ _CATEGORIES: tuple[tuple[type[BaseException], str], ...] = (
     (OscalUnknownElementTypeError, "unknown-element-type"),
     (OscalDocumentTypeMismatchError, "document-type-mismatch"),
     (OscalParseError, "parse-error"),
+    (OscalReferenceError, "reference-error"),
+    (OscalIntegrityError, "integrity-error"),
+    (OscalResolutionError, "resolution-error"),
 )
 
 
@@ -761,19 +767,11 @@ def test_every_expected_failure_names_a_corpus_case() -> None:
     assert stale == [], f"expected failures not in the pinned corpus: {stale}"
 
 
-#: The corpus categories that no class of the binding maps yet. The change of
-#: https://github.com/cairn-proofs/oscal-bindings-python/issues/110 adds the three
-#: error classes, maps these names in ``category``, and deletes this constant.
-NOT_YET_MAPPED_CATEGORIES = frozenset(
-    {"reference-error", "integrity-error", "resolution-error"}
-)
-
-
 def test_every_category_is_mapped() -> None:
-    """Each category in the corpus has a branch in ``category``, or is not yet mapped.
+    """Each category in the corpus has a branch in ``category``.
 
-    The corpus categories equal the mapped categories plus
-    ``NOT_YET_MAPPED_CATEGORIES``. A category that is neither fails the test.
+    The corpus categories equal the mapped categories. A category that is not
+    mapped fails the test.
     """
     index = json.loads((corpus_root() / "cases.json").read_text("utf-8"))
     mapped = {
@@ -784,9 +782,11 @@ def test_every_category_is_mapped() -> None:
         category(OscalDocumentTypeMismatchError("Document is not a Catalog")),
         category(OscalUnknownElementTypeError("Unknown element type: x")),
         category(OscalParseError("Failed to parse")),
+        category(OscalReferenceError()),
+        category(OscalIntegrityError()),
+        category(OscalResolutionError()),
     }
-    assert set(index["categories"]) == mapped | NOT_YET_MAPPED_CATEGORIES
-    assert mapped.isdisjoint(NOT_YET_MAPPED_CATEGORIES)
+    assert set(index["categories"]) == mapped
 
 
 def _key_pairs(node: object) -> set[str]:
@@ -951,3 +951,21 @@ def test_constraint_helper_raises_only_assertion_error() -> None:
     for bad in ([{"id": "one"}], [{"location": "$"}], [{"id": 1, "location": "$"}]):
         with pytest.raises(AssertionError):
             check_constraints(bad, [{"id": "one", "location": "$"}])
+
+
+def test_reference_error_has_no_parent_category() -> None:
+    cls = OscalReferenceError
+    assert cls.__bases__ == (Exception,)
+    assert_category_tree(cls(), "reference-error")
+
+
+def test_integrity_error_has_no_parent_category() -> None:
+    cls = OscalIntegrityError
+    assert cls.__bases__ == (Exception,)
+    assert_category_tree(cls(), "integrity-error")
+
+
+def test_resolution_error_has_no_parent_category() -> None:
+    cls = OscalResolutionError
+    assert cls.__bases__ == (Exception,)
+    assert_category_tree(cls(), "resolution-error")
