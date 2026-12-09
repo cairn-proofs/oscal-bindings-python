@@ -69,20 +69,20 @@ commit message names issue #103 and says which checks passed.
 
 ## 4. README sticker and corpus result
 
-- [ ] 4.1 Run `OSCAL_CORPUS_RESULTS=tmp/corpus-results.json hatch test --all > tmp/corpus.log 2>&1; echo "EXIT: $?"`.
+- [x] 4.1 Run `OSCAL_CORPUS_RESULTS=tmp/corpus-results.json hatch test --all > tmp/corpus.log 2>&1; echo "EXIT: $?"`.
   Verify that the file has the arrays `failed` and `expected`, and that `failed` is empty.
-- [ ] 4.2 Run the checker with `--write --results tmp/corpus-results.json`. Verify that the record has `corpus` and
+- [x] 4.2 Run the checker with `--write --results tmp/corpus-results.json`. Verify that the record has `corpus` and
   `badge`, and that the number of `expected` entries equals the number of strict expected failures that
   `tmp/corpus.log` reports for `test_case` and `test_case_detail` (PYB-003). Add test 9.5 of decision 9 of the design to
   `tests/test_binding_record.py` and verify with `hatch test -- tests/test_binding_record.py`.
-- [ ] 4.3 Check the first badge of `README.md` (task 3.2). Verify that the `badge` test of
+- [x] 4.3 Check the first badge of `README.md` (task 3.2). Verify that the `badge` test of
   `tests/test_binding_record.py` passes, and that the URL decodes to `cairn-proofs/oscal-bindings-python`, branch `main`, path `openspec/traceability.json`, query `$.badge`.
 
 ## 5. Integration checks
 
-- [ ] 5.1 Run the checker without `--write` and verify exit 0 with Node.js 22 or later and no installed package.
-- [ ] 5.2 Run `openspec validate --all --strict` and verify exit 0.
-- [ ] 5.3 Run `hatch run release > tmp/release.log 2>&1; echo "EXIT: $?"` and verify exit 0 and no change in
+- [x] 5.1 Run the checker without `--write` and verify exit 0 with Node.js 22 or later and no installed package.
+- [x] 5.2 Run `openspec validate --all --strict` and verify exit 0.
+- [x] 5.3 Run `hatch run release > tmp/release.log 2>&1; echo "EXIT: $?"` and verify exit 0 and no change in
   `src/oscal_bindings/v1/models.py` or `constraints.json`. Commit the record, the README and the results with
   `git -c core.hooksPath=.githooks commit`.
 

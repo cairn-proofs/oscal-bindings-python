@@ -6,8 +6,9 @@ scenarios, because a new prefix enters the ledger only when the change is archiv
 
 1. The record, the vendored archive and the build pin hold one sha256 (PYB-001).
 2. The pre-commit hook rejects an archive that differs from the pin (PYB-002).
-3. The README shows the sticker of the pinned archive (PYB-004).
-4. The binding checker of the pinned archive accepts the record.
+3. The corpus result of the record lists the expected failures of the rules (PYB-003).
+4. The README shows the sticker of the pinned archive (PYB-004).
+5. The binding checker of the pinned archive accepts the record.
 
 The tests of the hook and the checker need Node.js 22 or later. They skip when it is
 missing, and fail instead when the environment variable ``CI`` is set.
@@ -25,8 +26,11 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from support.corpus_resolver import yaml_mismatch
+from support.expected_failures import expected_failures
 from support.spec_artifact import (
     SPEC_ARTIFACT_SHA256,
+    corpus_root,
     ensure_spec_artifact,
 )
 
@@ -88,6 +92,17 @@ def test_pyb_001_record_archive_and_build_pin_agree() -> None:
     assert pin["sha256"] == SPEC_ARTIFACT_SHA256, (
         "pin.sha256 differs from SPEC_ARTIFACT_SHA256 of scripts/spec_artifact.py"
     )
+
+
+@pytest.mark.spec("SRF-018.01")
+def test_pyb_003_corpus_expected_lists_the_expected_failures() -> None:
+    """PYB-003, scenario 01: ``corpus.expected`` holds each case that a rule selects."""
+    cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
+    corpus = _record()["corpus"]
+    run = [case for case in cases if not yaml_mismatch(case)]
+    assert corpus["cases"] == len(cases)
+    assert sorted(corpus["expected"]) == sorted(expected_failures(run))
+    assert corpus["failed"] == []
 
 
 def test_pyb_004_02_no_second_pin_file() -> None:
@@ -159,7 +174,6 @@ def test_pyb_002_01_hook_rejects_an_archive_that_differs_from_the_pin(
     "SRF-016.01",
     "SRF-016.03",
     "SRF-017.01",
-    "SRF-018.01",
     "SRF-019.01",
     "SRF-019.02",
     "SRF-019.03",
