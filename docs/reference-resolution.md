@@ -120,4 +120,4 @@ binding offers no setting that changes this behavior.
 ### Offered resolvers
 
 The binding offers no resolver operation. Each caller decides which URI schemes to read and implements that policy in
-its resolver. `OscalResolutionError` remains reserved for profile resolution.
+its resolver.

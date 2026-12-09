@@ -90,7 +90,7 @@ The resolution operations use three more categories. Each one has no parent cate
 
 1. `OscalReferenceError`: a reference error. `resolve_import` and `resolve_document_link` raise it for an invalid base URI, a relative reference with no base URI, a resource with no readable candidate, or a `base64` value that is not canonical RFC 4648. `resolve_import` also raises it when the reference does not name a supported import `href`.
 2. `OscalIntegrityError`: an integrity error. `resolve_import` and `resolve_document_link` raise it when a supported hash does not match the content of an `rlink`.
-3. `OscalResolutionError`: a resolution error. It remains reserved for profile resolution.
+3. `OscalResolutionError`: a resolution error. `resolve_profile` raises it for an import cycle, a result that is not schema-valid, and an `oscal-version` that is not `MAJOR.MINOR.PATCH` or whose major version differs from the active release (see [Profile resolution](profile-resolution.md#errors)).
 
 The two link operations raise `OscalAccessError` for a location that is not a link of the required kind. `resolve_link` reads no target and raises neither `OscalReferenceError` nor `OscalIntegrityError`.
 

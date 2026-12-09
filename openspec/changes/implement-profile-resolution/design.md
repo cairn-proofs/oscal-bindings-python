@@ -212,6 +212,17 @@ and PRIVACY baseline profiles of the cached NIST content against the rev5 catalo
 cached files. It times each call with GC on and GC off, as the rule in `AGENTS.md` requires. Add a section to
 `PERFORMANCE.md` with the medians.
 
+### D10: The import reader checks a target against the schema only
+
+The corpus README states that a target of a `resolve-profile` case "is schema-valid and can fail the constraint
+manifest, so the runner checks the target against the schema only". PRR-002 states the same for the result. The parsers
+of `resolve_import` run the constraint manifest, and 89 of the 102 cases fail on that check, because their catalogs hold
+controls with no statement part.
+
+`_ResolutionContext` gains one field, `check_constraints`, with the default `True`. `resolve_profile` sets it to
+`False`. `_parse_target` then reads JSON through `_parse_json` with `check_constraints=False`, and reads YAML through a
+private function of `yaml_io` with the same flag. The public parsers and the other operations do not change.
+
 ## Risks / Trade-offs
 
 1. [The prose of PRR leaves a case open, for example the placement of an ancestor control under `as-is`] → The

@@ -116,7 +116,7 @@ The bindings live in `oscal_bindings.v1`, named for the OSCAL major version, and
 ## Other Python OSCAL libraries
 
 - [compliance-trestle](https://github.com/oscal-compass/compliance-trestle) is a compliance workflow tool: workspaces, document splitting, Markdown authoring, and CI governance, built on its own OSCAL object model. Use it to run an authoring workflow.
-- [oscal](https://github.com/brian-ruf/oscal-class) loads, validates, converts, and queries OSCAL in XML, JSON, and YAML for every published OSCAL version, and resolves profiles and imports. Use it when you need XML, several OSCAL versions at once, or profile resolution.
+- [oscal](https://github.com/brian-ruf/oscal-class) loads, validates, converts, and queries OSCAL in XML, JSON, and YAML for every published OSCAL version, and resolves profiles and imports. Use it when you need XML or several OSCAL versions at once.
 - [oscal-pydantic-v2](https://github.com/RS-Credentive/oscal-pydantic) provides Pydantic models for OSCAL. Its latest release covers the Catalog and Profile models, without parse or serialize helpers.
 
 oscal-bindings is the typed data-binding layer for one OSCAL release: Pydantic models for all eight document types that type checkers and IDEs understand, strict parsing that reports each failure with its location, valid OSCAL on every serialization path, and no dependency beyond Pydantic.
@@ -127,6 +127,7 @@ oscal-bindings is the typed data-binding layer for one OSCAL release: Pydantic m
 - [Building and serializing models](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/models.md): builders, field names vs. OSCAL names, serialization defaults
 - [Datetimes](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/datetimes.md) and [YAML](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/yaml.md)
 - [Reference resolution](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/reference-resolution.md): caller resolvers, locations, resources, and integrity
+- [Profile resolution](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/profile-resolution.md): `resolve_profile`, its result, and its errors
 - [Errors](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/errors.md): error entries and categories
 - [Resource limits](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/limits.md): every parse limit, and garbage-collection tuning
 - [Performance](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/PERFORMANCE.md): measured parse, memory, and serialization costs

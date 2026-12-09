@@ -816,11 +816,19 @@ def to_json_text(data: str | bytes) -> str:
     return text
 
 
-def parse_oscal_yaml(data: str | bytes) -> OscalDocument:
-    """Implement `parse_oscal_yaml`."""
+def parse_oscal_yaml(
+    data: str | bytes, *, check_constraints: bool = True
+) -> OscalDocument:
+    """Implement `parse_oscal_yaml`.
+
+    ``check_constraints=False`` reads the document against the schema only.
+    Profile resolution uses it for the targets of its imports.
+    """
     text, bad = _convert(data)
     if not bad:
-        return _parse_json(text, check_duplicate_keys=False)
+        return _parse_json(
+            text, check_duplicate_keys=False, check_constraints=check_constraints
+        )
     schema_entries: list[Any] = []
     try:
         _parse_json(text, check_duplicate_keys=False, check_constraints=False)
