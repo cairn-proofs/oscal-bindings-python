@@ -103,6 +103,11 @@ from .parser import (
     serialize_oscal,
     validate_oscal,
 )
+from .reference_resolution import (
+    resolve_document_link,
+    resolve_import,
+    resolve_link,
+)
 
 #: The full OSCAL release that the models in this package were generated from:
 #: the release of the pinned spec artifact. Matches the release element of the
@@ -165,6 +170,9 @@ __all__ = [
     "parse_profile_yaml",
     "parse_system_security_plan",
     "parse_system_security_plan_yaml",
+    "resolve_document_link",
+    "resolve_import",
+    "resolve_link",
     "serialize_oscal",
     "serialize_oscal_yaml",
     "validate_element",

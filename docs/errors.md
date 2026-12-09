@@ -88,8 +88,10 @@ A typed parser (JSON or YAML) raises `OscalDocumentTypeMismatchError` for a docu
 
 The resolution operations use three more categories. Each one has no parent category:
 
-1. `OscalReferenceError`: reference error.
-2. `OscalIntegrityError`: integrity error.
-3. `OscalResolutionError`: resolution error.
+1. `OscalReferenceError`: a reference error. `resolve_import` and `resolve_document_link` raise it for an invalid base URI, a relative reference with no base URI, or a resource with no readable candidate. `resolve_import` also raises it when the reference does not name a supported import `href`.
+2. `OscalIntegrityError`: an integrity error. `resolve_import` and `resolve_document_link` raise it when a supported hash does not match the content of an `rlink`.
+3. `OscalResolutionError`: a resolution error. It remains reserved for profile resolution.
 
-Each class is a direct subclass of `Exception`. No class is a subclass of `OscalParseError` or `FileNotFoundError`, or of another class in this list. No current parse operation raises one of these errors. The reference-resolution and profile-resolution operations raise them when those operations arrive.
+The two link operations raise `OscalAccessError` for a location that is not a link of the required kind. `resolve_link` reads no target and raises neither `OscalReferenceError` nor `OscalIntegrityError`.
+
+Each class is a direct subclass of `Exception`. No class is a subclass of `OscalParseError` or `FileNotFoundError`, or of another class in this list. The parse operations do not raise these resolution categories.
