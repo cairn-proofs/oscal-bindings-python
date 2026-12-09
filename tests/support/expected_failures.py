@@ -20,8 +20,6 @@ that the runner skips for its ``yaml`` field has no rule.
 The evaluation of the metaschema constraints (#102) has no rule: each case with
 ``expected-constraints`` passes, except the cases of rule 3.
 ``test_case_detail`` has no item for the five operations of rules 1 to 3.
-``test_record_conforms_to_store_schema`` is a strict expected failure of #103, the
-change that moves the traceability record to format 2 (``RECORD_ISSUE``).
 """
 
 from __future__ import annotations
@@ -31,7 +29,6 @@ from typing import Any
 from support.corpus_resolver import yaml_mismatch
 
 ISSUES = "https://github.com/cairn-proofs/oscal-bindings-python/issues"
-RECORD_ISSUE = f"{ISSUES}/103"
 REFERENCES_ISSUE = f"{ISSUES}/113"
 PROFILES_ISSUE = f"{ISSUES}/114"
 REMOTE_CONSTRAINTS_ISSUE = f"{ISSUES}/115"

@@ -1,15 +1,19 @@
+# Generated from openspec/config.yaml of the OSCAL bindings contract store (oscal-bindings-specs).
+# Copy it into openspec/config.yaml of a binding from the spec artifact that the binding pins. On each pin move,
+# copy it again and add the entries of the binding again. The binding checker of the same spec artifact enforces the
+# identifier rules.
 schema: spec-driven
-
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
 # The OSCAL bindings contract lives in the spec store cairn-proofs/oscal-bindings-specs, not here.
 # `references` makes its main specs read-only planning context for this repo. Build inputs from the
 # store (schemas, corpus) are pinned by sha256 instead, because a reference reads the local checkout as-is.
 references:
-  - { id: oscal-bindings-specs, remote: "https://github.com/cairn-proofs/oscal-bindings-specs.git" }
+  - id: oscal-bindings-specs
+    remote: https://github.com/cairn-proofs/oscal-bindings-specs.git
 
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the files.
+# Keep general project documentation and discoverable facts out.
 context: |
   Write all artifacts using the `/asd-ste100` skill. If you can't find it, stop and ask.
   Add line breaks to Markdown at 120 columns, not 80.
@@ -18,8 +22,8 @@ context: |
   In every phase (explore, propose, design, apply), do not ask for a decision if your recommendation is a logical
    conclusion of a decision already made. Escalate decisions to the user only when a conflict arises between
    precedents, tenets, etc.
-  When exploring, proposing, or designing, NEVER extend the scope beyond what is explicitly stated in the context. 
-   If you find an edge case or ambiguity that seems to justify extending the scope, stop and seek clarification. 
+  When exploring, proposing, or designing, NEVER extend the scope beyond what is explicitly stated in the context.
+   If you find an edge case or ambiguity that seems to justify extending the scope, stop and seek clarification.
    Work that the stated goal needs to be usable or correct is in scope, not an extension: if leaving it
    out would make the deliverable broken or useless, include it and say so.
   Discussion during exploration may raise questions or considerations that are ruled out. Do not include those in
@@ -29,7 +33,6 @@ context: |
    solved by eliminating the requirement or scenario.
   User time and tokens are constrained resources. Do not waste them on trivial matters. If you're inclined to qualify
    a matter as a nit, minor, small, or otherwise inconsenquential, then either justify raising it or drop the matter.
-  
 # Per-artifact rules (optional)
 rules:
   specs:
@@ -39,22 +42,64 @@ rules:
       find it in a spec, without changing intent. If that seems unsafe, flag it for user review, but do not ignore
       the finding. A spec is not a change log. It defines the intended steady state.
     - >-
-      Inside requirement text, use NUMBERED lists (`1.`, `2.`) for enumerable prose, such as conditions,
-      constraints and allowed values, so each item is referenceable. Never renumber scenario lines.
+      Inside requirement text, use NUMBERED lists (`1.`, `2.`) for enumerable prose, such as conditions, constraints
+      and allowed values, so each item is referenceable. Never renumber scenario lines.
     - >-
-      When you reference a section of the proposal, the design or another document in the project, use a link with
-      a GitHub-compatible (github-slugger) anchor. Prefer references over duplication. Never copy normative content
+      When you reference a section of the proposal, the design or another document in the project, use a link with a
+      GitHub-compatible (github-slugger) anchor. Prefer references over duplication. Never copy normative content
       from one spec to another. In spec deltas, write links so that they resolve after archive.
+    - >-
+      Each requirement heading and each scenario heading starts with an identifier, for example `### Requirement:
+      PRS-001 Parse a document from bytes` and `#### Scenario: PRS-001.01 Invalid UTF-8`. The prefix is the prefix
+      of the capability in `openspec/spec-ids.yaml`. The requirement number has three digits. The scenario
+      identifier is the requirement identifier, a `.` and a two-digit number.
+    - >-
+      A new requirement takes the `next` number of the prefix of its capability in `openspec/spec-ids.yaml`. A new
+      capability gets a new prefix of two to five uppercase letters, and its requirements start at 001. A new
+      scenario takes the number after the highest live or retired scenario of its requirement. Change the ledger
+      only in the commit that syncs or archives the change into the main specs.
+    - >-
+      A spec of a capability that a binding implements does not depend on a requirement of a capability that the
+      contract store implements. It does not cite one, and it does not use a term or a rule that only such a
+      requirement defines. It states the rule, or it names the shipped file that holds the data.
+    - >-
+      Never reuse an identifier. Cite a requirement as `[PREFIX-NNN]` and a scenario as `[PREFIX-NNN.MM]`. The
+      binding checker checks the identifier rules on the main specs.
     - >-
       The requirements of a spec are in reading order. Identifier order does not matter. A requirement, with its
       scenarios, cites only requirements above it in its spec file. A requirement uses a term only below the
       requirement that defines it. A rule that a later requirement makes an exception to states that the exception
-      exists, and cites a requirement above it for the condition. `npm run spec-ids` checks the citations on the main
-      specs. A delta does not get this check, because its order is fixed at the sync. The sync can move a requirement to meet
-      the rule.
+      exists, and cites a requirement above it for the condition. The binding checker checks the citations on the
+      main specs. A delta does not get this check, because its order is fixed at the sync. The sync can move a
+      requirement to meet the rule.
     - >-
-      Scenarios in a requirement can't be renamed in place or removed. Such changes must be made manually in a post-archive step.
+      Scenarios in a requirement can't be renamed in place or removed. Such changes must be made manually in a
+      post-archive step.
     - >-
       Place new requirements to minimize inter-spec dependencies when practical and appropriate.
     - >-
+      Requirements MUST be 500 chars or less.
+    - >-
+      A prefix in `openspec/spec-ids.yaml` is never a prefix in the ledger `openspec/spec-ids.yaml` of the pinned
+      spec artifact of the contract store (SRF-010). The binding checker fails for such a prefix.
+    - >-
+      A spec can cite a requirement or a scenario that a binding implements, such as `[PRS-001]` or `[PRS-001.01]`.
+      The citation resolves in the pinned spec artifact of the contract store. The binding checker fails for a
+      citation with a contract store prefix that names no live or retired identifier of a capability that a binding
+      implements.
+    - >-
       Specs MUST NOT change behavior defined by the contract in the upstream store `oscal-bindings-specs`.
+
+# Per-operation guidance (optional)
+operations:
+  archive:
+    guidance:
+      - >-
+        In the commit that syncs or archives a change into the main specs, update `openspec/spec-ids.yaml`. Add the
+        prefix of each new capability. Set `next` above each requirement number that the change adds. Add a
+        `retired` entry, with a reason, for each requirement identifier that the change removes. A retired
+        requirement covers its scenarios. A removed scenario of a requirement that stays needs its own entry. Add
+        `replaced_by` when the requirement moves to another identifier. Then run the binding checker.
+      - >-
+        Archive the change in the pull request that implements it, not in a separate pull request. Keep the release
+        tag and other steps that need the merge in the `## Workflow follow-up` section of `tasks.md`.
