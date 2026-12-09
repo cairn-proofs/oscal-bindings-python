@@ -32,6 +32,9 @@ prefixes:
   PEE:
     capability: parse-error-entries
     next: 3
+  PYB:
+    capability: binding-conformance-record
+    next: 5
   YRL:
     capability: yaml-resource-limit
     next: 10
