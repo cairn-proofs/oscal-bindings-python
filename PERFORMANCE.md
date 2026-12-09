@@ -42,12 +42,12 @@ Peak traced memory of one parse, measured with `tracemalloc` on Python 3.14 (`sc
 
 | Input | Input size | Peak | Factor |
 |---|---|---|---|
-| Catalog, `parse_oscal` | 10.4 MB | 88 MB | about 8.4x |
-| Catalog, `parse_oscal_yaml` | 7.3 MB | 92 MB | about 12.5x |
+| Catalog, `parse_oscal` | 10.4 MB | 80 MB | about 7.7x |
+| Catalog, `parse_oscal_yaml` | 7.3 MB | 84 MB | about 11.5x |
 | Flow mapping of 150,000 unknown short keys, `parse_oscal` | 2.0 MB | 157 MB | about 79x |
 | Flow mapping of 150,000 unknown short keys, `parse_oscal_yaml` | 1.7 MB | 159 MB | about 94x |
 
-The mapping rows include the conversion of error entries to locations (#101); before it, they peaked at 144 MB and 148 MB. The catalog row includes about 10.5 MB for the text of the duplicate-key check, which does not raise the memory of the process (see [Duplicate-key check](#duplicate-key-check)), and about 40 MB for the decoded document and the numbered walk of the constraint check (see [Constraint evaluation](#constraint-evaluation)). Before #102 the two catalog rows were 46 MB and 84 MB.
+The mapping rows include the conversion of error entries to locations (#101); before it, they peaked at 144 MB and 148 MB. The catalog row includes about 10.5 MB for the text of the duplicate-key check, which does not raise the memory of the process (see [Duplicate-key check](#duplicate-key-check)), and about 34 MB for the decoded document and the numbered walk of the constraint check (see [Constraint evaluation](#constraint-evaluation)). Before #102 the two catalog rows were 46 MB and 84 MB.
 
 The limits on alias expansion and nesting depth do not bound the size of the input. Memory grows linearly with the input size, at a higher factor for YAML than for JSON. A node-dense input costs more on both paths:
 
@@ -176,23 +176,23 @@ Python 3.14.8, pydantic 2.14.2, pydantic-core 2.50.2, Apple M4 Max. Since #102, 
 
 | Path | GC on | GC off |
 |---|---:|---:|
-| `parse_oscal(bytes)`, no constraint step (as before #102) | 79.9 ms | 65.7 ms |
-| `parse_oscal(bytes)` | 423 ms | 394 ms |
-| `validate_oscal(bytes)` | 434 ms | 404 ms |
-| Constraint step: JSON decode | 24.5 ms | 20.9 ms |
-| Constraint step: numbered walk | 46.3 ms | 46.2 ms |
-| Constraint step: all entries, walk included | 314 ms | 307 ms |
+| `parse_oscal(bytes)`, no constraint step (as before #102) | 81.6 ms | 66.1 ms |
+| `parse_oscal(bytes)` | 226 ms | 201 ms |
+| `validate_oscal(bytes)` | 235 ms | 200 ms |
+| Constraint step: JSON decode | 25.0 ms | 21.4 ms |
+| Constraint step: numbered walk | 20.6 ms | 20.6 ms |
+| Constraint step: all entries, walk included | 113 ms | 108 ms |
 
 | | Before #102 | Now |
 |---|---:|---:|
-| `tracemalloc` peak of `parse_oscal(bytes)` | 45.3 MB | 85.4 MB |
+| `tracemalloc` peak of `parse_oscal(bytes)` | 45.3 MB | 77.7 MB |
 | First load of the shipped manifest in a process (read and compile of 556 queries) | none | 20 ms |
 
 Facts that shaped the design:
-1. One evaluation of the manifest takes about 0.31 s on the catalog, and a parse takes about 5.3 times as long as before. A budget of 1 s for the evaluation held with room.
-2. The largest cost of the entries is the evaluation of filter expressions (`[?...]`) on the target nodes of the `allowed-values` entries. The numbered walk costs 46 ms, and a descendant segment (`..['x']`) then finds its nodes by binary search, with no scan of the subtree.
+1. The target of the change was a parse of at most 3 times the time before #102. The measured ratio is 2.8 with the GC on and 3.0 with the GC off. The first version took 5.3 times as long (423 ms with the GC on). The changes since then: a filter test runs as a function that is built one time for each run (a member name that exists or that equals a string needs no generic walk); the target nodes of an entry come from one batch selection over all context nodes, not one selection for each context node; the walk that numbers the nodes keeps no parent list (built when a failure needs a location), records only the nodes with the names that a `..['x']` segment uses, and tests a node type with a tuple (`isinstance(value, dict | list)` builds a new union object on each call, and it cost 20 ms in the walk); a key field that is one chain of member names reads the value from the document without a selection.
+2. The largest cost of the entries is the evaluation of filter expressions (`[?...]`) on the target nodes of the `allowed-values` entries. The numbered walk costs 21 ms, and a descendant segment (`..['x']`) then finds its nodes by binary search, with no scan of the subtree.
 3. A `matches` pattern runs in the Rust `regex` engine of pydantic-core, with one validator for each distinct pattern. A document with no failure never raises the error that a mismatch needs.
-4. The second `json.loads` is the reason for 24 ms of the cost and for the decoded document in the peak. The check cannot use the model, because the queries select nodes of the JSON text, and the model has Python names and types.
+4. The second `json.loads` is the reason for 25 ms of the cost and for the decoded document in the peak. The check cannot use the model, because the queries select nodes of the JSON text, and the model has Python names and types.
 
 ## Design changes with a measured effect
 
@@ -200,7 +200,7 @@ Facts that shaped the design:
 |---|---|---|
 | Union fields validate `left_to_right` (#43) | About 18% faster parse of the catalog, because validation stops at the first variant that validates, which is the variant that smart mode picks. | The catalog |
 | Duplicate-key check after the validation, on Latin-1 text (#101) | Cost, not a gain: +21 ms on the JSON parse of the catalog (58 ms to 80 ms with GC on), +10.5 MB on the traced peak, +10.5 MB on the resident set. | See [Duplicate-key check](#duplicate-key-check) |
-| The constraint check on each parse (#102) | Cost, not a gain: +343 ms on the JSON parse of the catalog (80 ms to 423 ms with GC on), +40 MB on the traced peak. | See [Constraint evaluation](#constraint-evaluation) |
+| The constraint check on each parse (#102) | Cost, not a gain: +144 ms on the JSON parse of the catalog (82 ms to 226 ms with GC on), +32 MB on the traced peak. | See [Constraint evaluation](#constraint-evaluation) |
 | An error entry keeps no copy of an object or array input (#42) | Peak of the 150,000-key invalid mapping: 297 MB to 144 MB. Held after the raise, for a catalog without `metadata`: 25.7 MB to 1.6 KB. | See [Memory](#memory) |
 
 ## How to measure

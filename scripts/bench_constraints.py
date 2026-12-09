@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
 
     manifest = _constraints.load_manifest()
     decoded = _constraints.json_load(raw)
-    tree = _constraints._Tree(decoded)  # noqa: SLF001 -- the script times the stages
+    tree = _constraints._Tree(decoded, manifest.descendant_names)  # noqa: SLF001 -- the script times the stages
     failures = _constraints.check_document(decoded)
     print(f"Nodes: {len(tree.values):,}. Constraint failures: {len(failures)}\n")
     del tree
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     row("  constraint step: JSON decode", lambda: _constraints.json_load(raw))
     row(
         "  constraint step: numbered walk",
-        lambda: _constraints._Tree(decoded),  # noqa: SLF001
+        lambda: _constraints._Tree(decoded, manifest.descendant_names),  # noqa: SLF001
     )
     row("  constraint step: entries (walk included)", run)
     print()

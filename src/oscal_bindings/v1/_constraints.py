@@ -35,10 +35,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from pydantic_core import SchemaValidator, ValidationError, core_schema
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 from oscal_bindings.v1._jsonpath import (
     ALL,
+    DESCENDANT,
     FILTER,
     INDEX,
     NAME,
@@ -73,6 +74,9 @@ KINDS = (
 _DOCUMENT_ONLY = frozenset({"index", "index-has-key"})
 
 _MISSING: Any = object()
+#: The types of a node that has members. A tuple is faster than `dict | list`.
+_CONTAINERS = (dict, list)
+_PAIR = 2
 
 
 class ManifestError(ValueError):
@@ -133,6 +137,9 @@ class Manifest(NamedTuple):
     partial_names: frozenset[str]
     #: The element types that at least one entry has element context queries for.
     element_types: frozenset[str]
+    #: The names of the descendant segments `..['x']` of all queries: the tree
+    #: records the nodes of these names only.
+    descendant_names: frozenset[str]
 
 
 # --- Loading ---
@@ -202,7 +209,30 @@ def compile_manifest(raw: dict[str, Any]) -> Manifest:
             e.index_name for e in by_kind["index"] if e.partial and e.index_name
         ),
         element_types=frozenset(name for e in entries for name in e.element_context),
+        descendant_names=frozenset(
+            str(segment.arg)
+            for query in _segment_holders(entries)
+            for segment in query
+            if segment.kind == DESCENDANT
+        ),
     )
+
+
+def _segment_holders(entries: list[Entry]) -> Iterator[tuple[Segment, ...]]:
+    """Yield the segments of each query of the tree, for the entries."""
+    for entry in entries:
+        for root in entry.document_context:
+            yield root.segments
+        for roots in entry.element_context.values():
+            for root in roots:
+                yield root.segments
+        queries = list(entry.targets)
+        for field in entry.key_fields:
+            queries.extend(field.targets)
+        if entry.test is not None:
+            queries.append(entry.test)
+        for query in queries:
+            yield query.segments
 
 
 @functools.cache
@@ -351,6 +381,61 @@ def _holds(test: Filter, value: Any) -> bool:
     return isinstance(found, str) and full_match(test.pattern, found)
 
 
+def _compile_filter(test: Filter) -> Callable[[Any], bool]:
+    """Build a function that tells whether ``test`` holds for one value.
+
+    It answers as `_holds` does. The common forms of the manifest, a member name
+    that exists or that equals a string, skip the generic walk.
+    """
+    if isinstance(test, Not):
+        item = _compile_filter(test.item)
+        return lambda value: not item(value)
+    if isinstance(test, And | Or):
+        return _compile_combination(test)
+    return _compile_leaf(test)
+
+
+def _compile_leaf(test: Filter) -> Callable[[Any], bool]:
+    """Build the function of an `Equals` or `Exists` test, or of another leaf."""
+    if (
+        isinstance(test, Equals)
+        and len(test.path) == 1
+        and test.path[0].__class__ is str
+    ):
+        key, expected = test.path[0], test.value
+
+        def equals(value: Any) -> bool:
+            return isinstance(value, dict) and value.get(key) == expected
+
+        return equals
+    if (
+        isinstance(test, Exists)
+        and len(test.segments) == 1
+        and test.segments[0].kind == NAME
+    ):
+        name = test.segments[0].arg
+
+        def exists(value: Any) -> bool:
+            return isinstance(value, dict) and name in value
+
+        return exists
+    return lambda value: _holds(test, value)
+
+
+def _compile_combination(test: And | Or) -> Callable[[Any], bool]:
+    """Build the function of an `And` or an `Or`: the items run in order."""
+    items = tuple(_compile_filter(item) for item in test.items)
+    if isinstance(test, And):
+        if len(items) == _PAIR:
+            first, second = items
+            return lambda value: first(value) and second(value)
+        return lambda value: all(item(value) for item in items)
+    if len(items) == _PAIR:
+        first, second = items
+        return lambda value: first(value) or second(value)
+    return lambda value: any(item(value) for item in items)
+
+
 def _children_values(value: Any) -> list[Any]:
     if isinstance(value, dict):
         return list(value.values())
@@ -402,70 +487,115 @@ def _select_values(current: list[Any], segments: tuple[Segment, ...]) -> list[An
 class _Tree:
     """The nodes of one input, numbered in document order."""
 
-    __slots__ = ("by_name", "ends", "keys", "parents", "values")
+    __slots__ = ("_parents", "_predicates", "by_name", "ends", "keys", "values")
 
-    def __init__(self, root: Any) -> None:
+    def __init__(self, root: Any, names: frozenset[str] | None = None) -> None:
+        """Number the nodes of ``root``.
+
+        ``names`` are the member names that a descendant segment looks for. The
+        walk lists the nodes of these names only. ``None`` lists every name.
+        """
+        self._predicates: dict[int, Callable[[Any], bool]] = {}
+        self._parents: list[int] | None = None
         values: list[Any] = []
-        parents: list[int] = []
         keys: list[str | int | None] = []
-        by_name: dict[str, list[int]] = {}
-        stack: list[tuple[Any, int, str | int | None]] = [(root, -1, None)]
-        pop = stack.pop
-        while stack:
-            value, parent, key = pop()
-            number = len(values)
-            values.append(value)
-            parents.append(parent)
-            keys.append(key)
-            if key.__class__ is str:
-                names = by_name.get(key)  # type: ignore[arg-type]
-                if names is None:
-                    by_name[key] = [number]  # type: ignore[index]
-                else:
-                    names.append(number)
-            if isinstance(value, dict):
-                stack.extend((v, number, k) for k, v in reversed(list(value.items())))
-            elif isinstance(value, list):
-                stack.extend(
-                    (v, number, i) for i, v in reversed(list(enumerate(value)))
-                )
-        sizes = [1] * len(values)
-        for node in range(len(values) - 1, 0, -1):
-            sizes[parents[node]] += sizes[node]
+        ends: list[int] = []
+        by_name: dict[str, list[int]] = {name: [] for name in names or ()}
+        add_value, add_key, add_end = values.append, keys.append, ends.append
+        # One loop with an explicit stack of the open containers, so that the
+        # depth of the input does not use the Python stack. The end of a
+        # container is known when its members are done.
+        open_members: list[Iterator[tuple[str | int | None, Any]]] = []
+        open_parents: list[int] = []
+        members: Iterator[tuple[str | int | None, Any]] = iter(((None, root),))
+        parent = -1
+        while True:
+            for key, value in members:
+                number = len(values)
+                add_value(value)
+                add_key(key)
+                if key in by_name:
+                    by_name[key].append(number)  # type: ignore[index]
+                if isinstance(value, _CONTAINERS):
+                    add_end(0)
+                    open_members.append(members)
+                    open_parents.append(parent)
+                    members = iter(
+                        value.items() if isinstance(value, dict) else enumerate(value)
+                    )
+                    parent = number
+                    break
+                add_end(number + 1)
+            else:
+                if parent >= 0:
+                    ends[parent] = len(values)
+                if not open_members:
+                    break
+                members = open_members.pop()
+                parent = open_parents.pop()
+        if names is None:
+            for number, key in enumerate(keys):
+                if key.__class__ is str:
+                    by_name.setdefault(key, []).append(number)  # type: ignore[arg-type]
         self.values = values
-        self.parents = parents
         self.keys = keys
-        self.ends = [node + size for node, size in enumerate(sizes)]
+        self.ends = ends
         self.by_name = by_name
+
+    def parents(self) -> list[int]:
+        """Give the parent of each node, built one time. Only a failure needs it."""
+        found = self._parents
+        if found is None:
+            ends = self.ends
+            found = [-1] * len(ends)
+            open_nodes = [0]  # the root ends after every other node
+            for node in range(1, len(ends)):
+                while ends[open_nodes[-1]] <= node:
+                    open_nodes.pop()
+                found[node] = open_nodes[-1]
+                if ends[node] > node + 1:
+                    open_nodes.append(node)
+            self._parents = found
+        return found
 
     def location(self, node: int) -> tuple[str | int, ...]:
         """Return the location of ``node``: the keys from the root, without the root."""
         parts: list[str | int] = []
-        parents, keys = self.parents, self.keys
+        parents, keys = self.parents(), self.keys
         while node > 0:
             parts.append(keys[node])  # type: ignore[arg-type]
             node = parents[node]
         parts.reverse()
         return tuple(parts)
 
-    def _children(self, nodes: list[int]) -> Iterator[int]:
-        """Yield the children of each node."""
+    def _predicate(self, test: Filter) -> Callable[[Any], bool]:
+        """Give the compiled form of ``test``, built one time for each run."""
+        found = self._predicates.get(id(test))
+        if found is None:
+            found = self._predicates[id(test)] = _compile_filter(test)
+        return found
+
+    def _children(self, nodes: list[int]) -> list[int]:
+        """Give the children of each node."""
         ends = self.ends
+        out = []
         for n in nodes:
             child, end = n + 1, ends[n]
             while child < end:
-                yield child
+                out.append(child)
                 child = ends[child]
+        return out
 
     def _named(self, nodes: list[int], name: str) -> list[int]:
-        values, keys = self.values, self.keys
-        return [
-            child
-            for n in nodes
-            if isinstance(values[n], dict) and name in values[n]
-            for child in self._children([n])
-            if keys[child] == name
-        ]
+        values, keys, ends = self.values, self.keys, self.ends
+        out = []
+        for n in nodes:
+            if isinstance(values[n], dict) and name in values[n]:
+                child = n + 1
+                while keys[child] != name:
+                    child = ends[child]
+                out.append(child)
+        return out
 
     def _indexed(self, nodes: list[int], index: int) -> list[int]:
         values, ends = self.values, self.ends
@@ -498,20 +628,43 @@ class _Tree:
             elif kind == INDEX:
                 nodes = self._indexed(nodes, cast("int", arg))
             elif kind == ALL:
-                nodes = list(self._children(nodes))
+                nodes = self._children(nodes)
             elif kind == FILTER:
-                test = cast("Filter", arg)
-                values = self.values
-                nodes = [c for c in self._children(nodes) if _holds(test, values[c])]
+                holds = self._predicate(cast("Filter", arg))
+                values, ends = self.values, self.ends
+                found = []
+                for n in nodes:
+                    child, end = n + 1, ends[n]
+                    while child < end:
+                        if holds(values[child]):
+                            found.append(child)
+                        child = ends[child]
+                nodes = found
             else:  # DESCENDANT
                 nodes = self._descendants(nodes, cast("str", arg))
             if not nodes:
                 return nodes
         return nodes
 
+    def select_batch(self, query: ArrayQuery, nodes: list[int]) -> list[int]:
+        """Run an array query on the array of each node, and join the results.
+
+        It gives the nodes that `select_array` gives for each node, one node
+        after another, and does the work for all of them in one pass.
+        """
+        if query.first is not None:
+            holds = self._predicate(query.first)
+            values = self.values
+            nodes = [n for n in nodes if holds(values[n])]
+        if not query.segments:
+            return nodes
+        return self.select(nodes, query.segments)
+
     def select_array(self, query: ArrayQuery, node: int) -> list[int]:
         """Run an array query on an array that holds only ``node``."""
-        if query.first is not None and not _holds(query.first, self.values[node]):
+        if query.first is not None and not self._predicate(query.first)(
+            self.values[node]
+        ):
             return []
         if not query.segments:
             return [node]
@@ -527,9 +680,9 @@ def _normalize(value: Any) -> Any:
     A string stays as it is. Another scalar keeps its type, so `1`, `1.0`, and
     `true` are three values. `None` is a null.
     """
-    if value is None or isinstance(value, str):
+    if value is None or value.__class__ is str or isinstance(value, str):
         return value
-    if isinstance(value, dict | list):
+    if isinstance(value, _CONTAINERS):
         return (dict, json.dumps(value, sort_keys=True, default=repr))
     return (value.__class__, value)
 
@@ -552,7 +705,7 @@ class _Run:
     """The evaluation of the manifest on one input."""
 
     def __init__(self, root: Any, element_type: str | None, manifest: Manifest) -> None:
-        self.tree = _Tree(root)
+        self.tree = _Tree(root, manifest.descendant_names)
         self.element_type = element_type
         self.manifest = manifest
         self.found: list[tuple[Entry, int]] = []
@@ -561,6 +714,7 @@ class _Run:
         self._nodes: dict[int, list[int]] = {}
         self._indexes: dict[str, _Index] = {}
         self._locations: dict[int, tuple[str | int, ...]] = {}
+        self._paths: dict[int, tuple[str, ...] | None] = {}
 
     # Context and targets (CNS-006, CNS-007)
 
@@ -599,10 +753,13 @@ class _Run:
         """The target nodes of all context nodes of the entry, each node once."""
         nodes = self._nodes.get(entry.position)
         if nodes is None:
-            unique: dict[int, None] = {}
-            for context in self.contexts(entry):
-                unique.update(dict.fromkeys(self.targets(entry, context)))
-            nodes = self._nodes[entry.position] = list(unique)
+            contexts = self.contexts(entry)
+            found = [self.tree.select_batch(q, contexts) for q in entry.targets]
+            if len(found) == 1:
+                nodes = found[0]
+            else:
+                nodes = list(dict.fromkeys(itertools.chain.from_iterable(found)))
+            self._nodes[entry.position] = nodes
         return nodes
 
     def fail(self, entry: Entry, node: int, extra: Any = None) -> None:
@@ -624,24 +781,49 @@ class _Run:
 
     # Keys (CNS-012)
 
+    def _simple_path(self, field: KeyField) -> tuple[str, ...] | None:
+        """Give the member names of a key field that is one chain of names, or None."""
+        found = self._paths.get(id(field), _MISSING)
+        if found is _MISSING:
+            found = None
+            if len(field.targets) == 1:
+                query = field.targets[0]
+                if query.first is None and all(
+                    segment.kind == NAME for segment in query.segments
+                ):
+                    found = tuple(str(segment.arg) for segment in query.segments)
+            self._paths[id(field)] = found
+        return cast("tuple[str, ...] | None", found)
+
     def keys(self, entry: Entry, node: int) -> list[tuple[Any, ...]]:
         """The keys of a target node. A field with several values gives several keys."""
-        parts: list[list[Any]] = []
-        for field in entry.key_fields:
+        fields = entry.key_fields
+        if len(fields) == 1:
+            return [(v,) for v in self._field_keys(fields[0], node) if v is not None]
+        keys = itertools.product(*(self._field_keys(f, node) for f in fields))
+        return [key for key in keys if any(part is not None for part in key)]
+
+    def _field_keys(self, field: KeyField, node: int) -> list[Any]:
+        """The normalized values of one key field of a node, or `[None]` for none."""
+        path = self._simple_path(field)
+        if path is not None:
+            # One chain of member names: it selects at most one value.
+            found = _walk_path(self.tree.values[node], path)
+            values = [] if found is _MISSING else [found]
+        else:
             selected: dict[int, None] = {}
             for query in field.targets:
                 selected.update(dict.fromkeys(self.tree.select_array(query, node)))
             values = [self.tree.values[n] for n in selected]
-            if field.prefix is not None:
-                values = [
-                    v[len(field.prefix) :]
-                    if isinstance(v, str) and v.startswith(field.prefix)
-                    else None
-                    for v in values
-                ]
-            parts.append([_normalize(v) for v in values] or [None])
-        keys = list(itertools.product(*parts))
-        return [key for key in keys if any(part is not None for part in key)]
+        prefix = field.prefix
+        if prefix is not None:
+            values = [
+                v[len(prefix) :]
+                if isinstance(v, str) and v.startswith(prefix)
+                else None
+                for v in values
+            ]
+        return [_normalize(v) for v in values] or [None]
 
     # The kinds
 
