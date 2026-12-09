@@ -110,11 +110,11 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
 
 ## 7. Integration
 
-- [ ] 7.1 Run `openspec validate evaluate-constraint-manifest --strict`. Verify that it passes.
-- [ ] 7.2 Run `hatch test --all > ./tmp/test.log 2>&1; echo "EXIT: $?"`, then
+- [x] 7.1 Run `openspec validate evaluate-constraint-manifest --strict`. Verify that it passes.
+- [x] 7.2 Run `hatch test --all > ./tmp/test.log 2>&1; echo "EXIT: $?"`, then
   `hatch run release > ./tmp/release.log 2>&1; echo "EXIT: $?"`. Verify that both exit with 0 and that `git status`
   shows no changed `models.py` after `generate`.
-- [ ] 7.3 Run `hatch build`, and list the wheel with `hatch run python -c "import zipfile,glob; print([n for f in
+- [x] 7.3 Run `hatch build`, and list the wheel with `hatch run python -c "import zipfile,glob; print([n for f in
   glob.glob('build/*.whl') for n in zipfile.ZipFile(f).namelist() if n.endswith('constraints.json')])"`. Verify that
   the list holds `oscal_bindings/v1/constraints.json`.
 

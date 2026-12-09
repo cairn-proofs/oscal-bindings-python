@@ -268,6 +268,6 @@ the evaluator, and the traceability record gets no `evaluator` member.
 ## Open Questions
 
 None. The run time of the oracle comparison was measured. One run of `tests/test_constraints_oracle.py` on Python 3.14
-with 16 workers takes 67 s: the SP 800-53 rev5 catalog alone takes 40 s, and the documents of 1,000,000 bytes or less
-take 82 s of CPU time in all. So each document of 1,000,000 bytes or less runs on each Python of the matrix (12 s on
+with 16 workers takes 61 s: the SP 800-53 rev5 catalog alone takes 40 s, and the documents of 300,000 bytes or less
+take 44 s of CPU time in all. So each document of 300,000 bytes or less runs on each Python of the matrix (7 s on
 Python 3.12), and each larger document runs on Python 3.14 only.

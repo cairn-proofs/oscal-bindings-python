@@ -34,6 +34,9 @@ if TYPE_CHECKING:
 
 UUID = "5b4b3cd8-f1ee-4aae-93c7-8d3f6d5f0f3a"
 HASH_ID = "oscal-check-hash-length-SHA2-3-256"
+#: The test reads the small documents only: the evaluation of a large one takes
+#: seconds under coverage, and each document that fails the manifest is small.
+MAX_DOCUMENT_BYTES = 300_000
 
 
 def control(control_id: str, **extra: Any) -> dict[str, Any]:
@@ -242,6 +245,8 @@ def test_a_corpus_document_that_fails_the_manifest_has_constraint_entries_only()
     """The SP 800-53 rev4 content has names and references that the manifest rejects."""
     failing = []
     for doc in load_corpus_docs(NIST_CORPUS):
+        if len(doc.raw_bytes) > MAX_DOCUMENT_BYTES:
+            continue
         parse_schema_only(doc.raw_bytes)
         if validate_oscal(doc.raw_bytes):
             continue

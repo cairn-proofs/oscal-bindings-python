@@ -41,10 +41,10 @@ if TYPE_CHECKING:
 
 PACKAGE = "constraints_oracle_pkg"
 #: A document over this many bytes takes the shipped evaluator seconds to check
-#: (about 40 s for the SP 800-53 rev5 catalog, which is 10 MB), so it runs on one
-#: Python version of the matrix only (the open question of the design). The
-#: documents below the size run on each version.
-LARGE_DOCUMENT_BYTES = 1_000_000
+#: (about 40 s for the SP 800-53 rev5 catalog, which is 10 MB, and more under
+#: coverage), so it runs on one Python version of the matrix only (the open
+#: question of the design). The documents below the size run on each version.
+LARGE_DOCUMENT_BYTES = 300_000
 LARGE_DOCUMENT_PYTHON = (3, 14)
 #: The shipped evaluator recurses to the depth of the document (docs/evaluator.md).
 RECURSION_LIMIT = 10_000
