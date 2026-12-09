@@ -33,7 +33,8 @@ _DATETIME_KEYS = frozenset(
     }
 )
 _DATETIME = re.compile(
-    r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})?$"
+    r"^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
+    r"(?:\.([0-9]+))?(Z|[+-][0-9]{2}:[0-9]{2})?\Z"
 )
 # An integer beyond this limit has no exact form as the double of RFC 8785.
 _MAX_SAFE_INTEGER = 2**53

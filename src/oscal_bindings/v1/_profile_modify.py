@@ -102,7 +102,9 @@ def _set_parameter(setting: Obj, target: Obj) -> None:
             target[key] = [*objects(target.get(key)), *copy.deepcopy(added)]
 
 
-def _apply_settings(body: Obj, settings: list[Obj], modify_params: set[int]) -> None:
+def _apply_settings(
+    body: Obj, settings: list[Obj], modify_params: dict[int, Obj]
+) -> None:
     """Apply each `set-parameter` to the first param with its `param-id` (PRR-018)."""
     first: dict[str, Obj] = {}
     for param in _walk_params(body):
@@ -113,7 +115,7 @@ def _apply_settings(body: Obj, settings: list[Obj], modify_params: set[int]) -> 
         target = first.get(param_id) if isinstance(param_id, str) else None
         if target is None:
             continue
-        modify_params.add(id(target))
+        modify_params[id(target)] = target
         _set_parameter(setting, target)
 
 
@@ -211,14 +213,14 @@ def _find(control: Obj, object_id: str) -> tuple[Obj, str, int] | None:
     return None
 
 
-def _add(control: Obj, add: Obj, modify_params: set[int]) -> None:
+def _add(control: Obj, add: Obj, modify_params: dict[int, Obj]) -> None:
     """Apply one `add` to a control (PRR-021 to PRR-023, PRR-034, PRR-048)."""
     by_id = add.get("by-id")
     position = add.get("position") if isinstance(add.get("position"), str) else "ending"
     # PRR-021: with no `by-id`, `before` acts as `starting` and `after` as `ending`.
     implicit = {"before": "starting", "after": "ending"}.get(str(position), position)
     content = {key: copy.deepcopy(objects(add.get(key))) for key in _CONTENT}
-    modify_params.update(id(param) for param in content["params"])
+    modify_params.update((id(param), param) for param in content["params"])
 
     if not isinstance(by_id, str):
         if add.get("title") is not None:
@@ -260,7 +262,7 @@ def _add(control: Obj, add: Obj, modify_params: set[int]) -> None:
             holder[key] = [*items, *siblings] if before else [*siblings, *items]
 
 
-def _apply_alters(body: Obj, alters: list[Obj], modify_params: set[int]) -> None:
+def _apply_alters(body: Obj, alters: list[Obj], modify_params: dict[int, Obj]) -> None:
     """Apply each `alter` to the first control with its `control-id` (PRR-020)."""
     first: dict[str, Obj] = {}
     for candidate in _walk_controls(body):
@@ -278,11 +280,13 @@ def _apply_alters(body: Obj, alters: list[Obj], modify_params: set[int]) -> None
             _add(target, add, modify_params)
 
 
-def apply_modify(body: Obj, modify: Any, modify_params: set[int]) -> None:
+def apply_modify(body: Obj, modify: Any, modify_params: dict[int, Obj]) -> None:
     """Apply the `modify` section of a profile to a merged body (PRR-039).
 
-    `modify_params` collects the ids of the params that the section names or
-    adds. Pruning keeps them (PRR-046).
+    `modify_params` maps the `id()` of each param that the section names or
+    adds to the param. Pruning keeps them (PRR-046). The map holds the param,
+    so a param that a later `remove` drops keeps its `id()` until the call ends,
+    and no other object can reuse it.
     """
     if not isinstance(modify, dict):
         return

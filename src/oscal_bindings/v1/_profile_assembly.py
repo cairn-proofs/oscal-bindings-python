@@ -25,7 +25,7 @@ from oscal_bindings.v1._profile_import import Imported, Obj, keep_always, object
 from oscal_bindings.v1.models import Catalog
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Container, Iterator
 
 _VERSION = re.compile(r"^([0-9]+)\.([0-9]+)\.([0-9]+)\Z")
 _INSERT_MARKER = re.compile(r"\{\{\s*insert\s*:\s*param\s*,\s*([^\s}]+?)\s*\}\}")
@@ -129,17 +129,13 @@ def merge_resources(profile: Obj, imported: list[Imported]) -> list[Obj]:
     ]
     everything.extend(_resources_of(profile))
     merged: list[Obj] = []
+    positions: dict[str, int] = {}
     for resource in everything:
         uuid = resource.get("uuid")
-        index = next(
-            (
-                position
-                for position, earlier in enumerate(merged)
-                if isinstance(uuid, str) and earlier.get("uuid") == uuid
-            ),
-            -1,
-        )
+        index = positions.get(uuid, -1) if isinstance(uuid, str) else -1
         if index < 0:
+            if isinstance(uuid, str):
+                positions[uuid] = len(merged)
             merged.append(copy.deepcopy(resource))
         elif not keep_always(merged[index]) or keep_always(resource):
             merged[index] = copy.deepcopy(resource)
@@ -221,8 +217,8 @@ def _identifiers(body: Obj) -> tuple[set[str], list[int]]:
 def _root_items(
     body: Obj,
     prunables: list[_Prunable],
-    custom_params: set[int],
-    modify_params: set[int],
+    custom_params: Container[int],
+    modify_params: Container[int],
 ) -> tuple[list[tuple[Obj, str]], list[_Prunable]]:
     """List the roots of the reachability pass, and the prunable objects among them.
 
@@ -296,8 +292,8 @@ def _named_by(
 def _reachable(
     body: Obj,
     prunables: list[_Prunable],
-    custom_params: set[int],
-    modify_params: set[int],
+    custom_params: Container[int],
+    modify_params: Container[int],
 ) -> set[int]:
     """Give the ids of the prunable objects that a reference reaches (PRR-046)."""
     by_key: dict[str, list[_Prunable]] = {}
@@ -340,7 +336,9 @@ def _keep_used(holder: Obj, key: str, used: set[int]) -> None:
         holder.pop(key, None)
 
 
-def prune(body: Obj, custom_params: set[int], modify_params: set[int]) -> None:
+def prune(
+    body: Obj, custom_params: Container[int], modify_params: Container[int]
+) -> None:
     """Remove each loose param and each resource that nothing uses (PRR-030, PRR-050).
 
     A reference counts only when the object that holds it is a root, or is

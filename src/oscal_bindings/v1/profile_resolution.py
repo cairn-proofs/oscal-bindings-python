@@ -161,7 +161,7 @@ def _resolve_body(
         versions.extend(item.versions)
 
     merged = merge(profile, imported)
-    modify_params: set[int] = set()
+    modify_params: dict[int, Obj] = {}
     apply_modify(merged.body, profile.get("modify"), modify_params)
     body: Obj = {
         "metadata": build_metadata(profile, imported, versions, state.timestamp, base)

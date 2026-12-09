@@ -26,11 +26,10 @@ class Merged:
     """The result of the merge phase."""
 
     body: Obj
-    #: The ids of the params that a custom group puts in the result. The `custom`
-    #: section references them, so pruning keeps them (PRR-046).
-    custom_params: set[int] = field(default_factory=set)
-    #: The ids of the params that `modify` names or adds (PRR-046).
-    modify_params: set[int] = field(default_factory=set)
+    #: The params that a custom group puts in the result, by `id()`. The `custom`
+    #: section references them, so pruning keeps them (PRR-046). The map holds the
+    #: param, so its `id()` stays unique until the call ends.
+    custom_params: dict[int, Obj] = field(default_factory=dict)
 
 
 def _without(item: Obj, *keys: str) -> Obj:
@@ -161,7 +160,7 @@ def _custom_group(
     declaration: Obj,
     imported: list[Imported],
     held: set[PoolParam],
-    custom_params: set[int],
+    custom_params: dict[int, Obj],
 ) -> Obj:
     """Build one custom group (PRR-015, PRR-032)."""
     item = _without(declaration, "groups", "insert-controls")
@@ -190,7 +189,7 @@ def _custom_group(
             if theirs:
                 item[key] = [*objects(item.get(key)), *theirs]
         held.update(entry for entry in source.loose if entry.group is included)
-    custom_params.update(id(param) for param in objects(item.get("params")))
+    custom_params.update((id(param), param) for param in objects(item.get("params")))
     groups = [
         _custom_group(child, imported, held, custom_params)
         for child in objects(declaration.get("groups"))
@@ -212,7 +211,7 @@ def merge(profile: Obj, imported: list[Imported]) -> Merged:
     kept group holds go directly under `catalog` (PRR-011).
     """
     held: set[PoolParam] = set()
-    custom_params: set[int] = set()
+    custom_params: dict[int, Obj] = {}
     directive = profile.get("merge")
     directive = directive if isinstance(directive, dict) else {}
     controls: list[Obj] = []
