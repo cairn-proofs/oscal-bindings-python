@@ -56,3 +56,7 @@ retired:
       ERT-001 held eight categories, which exceeds the length limit of a requirement. ERT-005 holds the categories
       not-found, read error, builder error and limit exceeded.
     replaced_by: ERT-005.03
+  - id: DTC-008
+    reason: >-
+      DTC-008 added an email format rule. [PRS-018] forbids a rule beyond the schema pattern and the
+      control-character rule.

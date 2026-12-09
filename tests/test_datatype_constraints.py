@@ -24,7 +24,12 @@ from oscal_bindings import (
     serialize_oscal,
     validate_element,
 )
-from oscal_bindings.models import BackMatterResource, DocumentId, Metadata
+from oscal_bindings.models import (
+    BackMatterResource,
+    DocumentId,
+    Metadata,
+    MetadataPartyWithAddresses,
+)
 
 CR = "\r"
 LF = "\n"
@@ -247,19 +252,53 @@ def test_malformed_uri_reference_is_rejected(href: str) -> None:
     _assert_rejected(_with_link(href), "href")
 
 
-# --- An email-address value is a mailbox ------------------------------------
+# --- An email-address value matches the schema patterns and the control rule --
 
 
-@pytest.mark.parametrize("address", ["a@b", "x@localhost", "ü@例え.jp"])
-def test_mailbox_is_accepted(address: str) -> None:
+def _party(address: str) -> dict[str, Any]:
+    return {"uuid": OTHER_UUID, "type": "person", "email-addresses": [address]}
+
+
+def _assert_email_rejected_on_every_path(address: str) -> None:
+    _assert_rejected(_with_email(address), "email-addresses")
+    result = validate_element(_party(address), "metadata-party-with-addresses")
+    assert result.valid is False
+    with pytest.raises(ValidationError):
+        MetadataPartyWithAddresses(
+            uuid=OTHER_UUID, type="person", email_addresses=[address]
+        )
+
+
+def _assert_email_accepted_on_every_path(address: str) -> None:
     _parse(_with_email(address))
+    result = validate_element(_party(address), "metadata-party-with-addresses")
+    assert result.valid is True
+    party = MetadataPartyWithAddresses(
+        uuid=OTHER_UUID, type="person", email_addresses=[address]
+    )
+    assert party.email_addresses == [address]
+
+
+@pytest.mark.spec("PRS-018.01")
+def test_u0001_in_an_email_address_is_rejected() -> None:
+    _assert_email_rejected_on_every_path("a@b\x01.org")
+
+
+@pytest.mark.spec("PRS-018.03")
+def test_u007f_in_an_email_address_is_rejected() -> None:
+    _assert_email_rejected_on_every_path("a@b\x7f.org")
+
+
+@pytest.mark.spec("PRS-018.02")
+def test_an_international_email_address_is_accepted() -> None:
+    _assert_email_accepted_on_every_path("用户@例子.广告")
 
 
 @pytest.mark.parametrize(
     "address", ["Name <a@example.com>", "a@@b"], ids=["display-name", "two-at-signs"]
 )
-def test_malformed_mailbox_is_rejected(address: str) -> None:
-    _assert_rejected(_with_email(address), "email-addresses")
+def test_a_value_outside_the_mailbox_grammar_is_accepted(address: str) -> None:
+    _assert_email_accepted_on_every_path(address)
 
 
 # --- Each validation path applies the constraints ---------------------------

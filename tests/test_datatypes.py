@@ -70,15 +70,18 @@ EMAIL_CASES = [
     ('"a b"@example.com', True),
     ("a@[192.0.2.1]", True),
     ("a@[IPv6:2001:db8::1]", True),
-    ("Name <a@example.com>", False),
-    ("a@@b", False),
+    ("Name <a@example.com>", True),
+    ("a@@b", True),
     ("\u00a0a@example.com", False),
-    ("a..b@example.com", False),
-    ("a@example-", False),
-    ("a@-example", False),
+    ("a..b@example.com", True),
+    ("a@example-", True),
+    ("a@-example", True),
     ("a@", False),
     ("@a", False),
     (f"a{CR}@b", False),
+    ("a@b\x00", False),
+    ("a@b\x1f", False),
+    ("a@b\x7f", False),
 ]
 
 

@@ -18,10 +18,8 @@ parse calls no Python function for the check. The one exception is a
 - ``OscalUriReference``: a ``str``. The input must be a URI reference of
   RFC 3986. The value is the input text.
 - ``OscalEmailAddress``: a ``str``. The input must match the two patterns of
-  the schema and be a mailbox of RFC 5321 as RFC 6531 extends it. The value is
-  the input text. A U-label of a domain is a run of non-ASCII characters,
-  letters, digits, and hyphens, with no hyphen at its start or end. The tables
-  of IDNA2008 would need a dependency, so the type does not check them.
+  the schema and hold no character from U+0000 to U+001F or U+007F (PRS-018).
+  The type applies no other format rule. The value is the input text.
 - ``OscalDateTimeWithTimezone``: an ``OscalDateTime``, a ``datetime`` subclass
   that keeps every fraction digit of the text (issue #19). The input must be a
   string that matches the pattern of the schema, or in Python input a
@@ -71,6 +69,8 @@ _URI_PATTERN: Final = rf"^[a-zA-Z][a-zA-Z0-9+\-.]+:{_DOT}+$"
 _STRING_PATTERN: Final = rf"^{_NOT_SPACE}({_DOT}*{_NOT_SPACE})?$"
 # `email-address`, second member of its `allOf`: `^.+@.+$`
 _EMAIL_PATTERN: Final = rf"^{_DOT}+@{_DOT}+$"
+# PRS-018: no character from U+0000 to U+001F or U+007F. This is not a schema literal.
+_NO_CONTROL_CHARACTER: Final = r"^[^\x00-\x1F\x7F]*$"
 # `date-time-with-timezone`
 _DATE_TIME_PATTERN: Final = (
     r"^("
@@ -134,25 +134,6 @@ _URI_GRAMMAR: Final = rf"^{_SCHEME}:{_HIER_PART}{_TAIL}$"  # URI
 # URI-reference: URI / relative-ref
 _URI_REFERENCE_GRAMMAR: Final = rf"^(?:{_SCHEME}:{_HIER_PART}|{_RELATIVE_PART}){_TAIL}$"
 
-# --- RFC 5321 Mailbox with RFC 6531 --------------------------------------------
-
-_NON_ASCII = r"\u{80}-\u{10ffff}"  # UTF8-non-ascii
-_ATEXT = rf"[A-Za-z0-9!#$%&'*+\-/=?\^_`{{|}}~{_NON_ASCII}]"  # atext
-_DOT_STRING = rf"{_ATEXT}+(?:\.{_ATEXT}+)*"  # Dot-string
-_QUOTED_STRING = (  # Quoted-string
-    rf'"(?:[\x20\x21\x23-\x5b\x5d-\x7e{_NON_ASCII}]|\\[\x20-\x7e])*"'
-)
-_LET_DIG = rf"[A-Za-z0-9{_NON_ASCII}]"  # Let-dig, or a character of a U-label
-_SUB_DOMAIN = rf"{_LET_DIG}(?:[A-Za-z0-9\-{_NON_ASCII}]*{_LET_DIG})?"  # sub-domain
-_DOMAIN = rf"{_SUB_DOMAIN}(?:\.{_SUB_DOMAIN})*"  # Domain
-_ADDRESS_LITERAL = (  # address-literal
-    rf"\[(?:{_IPV4}|IPv6:{_IPV6}"
-    r"|[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?:[\x21-\x5a\x5e-\x7e]+)\]"
-)
-_MAILBOX: Final = (  # Mailbox
-    rf"^(?:{_DOT_STRING}|{_QUOTED_STRING})@(?:{_DOMAIN}|{_ADDRESS_LITERAL})$"
-)
-
 # --- The types ----------------------------------------------------------------
 
 
@@ -177,9 +158,10 @@ OscalUriReference = Annotated[str, _string_type(_URI_REFERENCE_GRAMMAR)]
 """The datatype ``uri-reference``: RFC 3986 ``URI-reference``."""
 
 OscalEmailAddress = Annotated[
-    str, _string_type(_STRING_PATTERN, _EMAIL_PATTERN, _MAILBOX)
+    str, _string_type(_STRING_PATTERN, _EMAIL_PATTERN, _NO_CONTROL_CHARACTER)
 ]
-"""The datatype ``email-address``: the two patterns of the schema, then ``Mailbox``."""
+"""The datatype ``email-address``: the two patterns of the schema, then the
+control-character rule."""
 
 _DATE_TIME_ERROR_TYPE: Final = "oscal_date_time_with_timezone"
 _DATE_TIME_ERROR_MESSAGE: Final = (
