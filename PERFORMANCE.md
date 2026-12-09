@@ -14,6 +14,7 @@ Absolute times depend on the machine, so compare ratios. Each section names its 
 - [Error path: selected union branch](#error-path-selected-union-branch)
 - [Duplicate-key check](#duplicate-key-check)
 - [Constraint evaluation](#constraint-evaluation)
+- [Reference resolution](#reference-resolution)
 - [Design changes with a measured effect](#design-changes-with-a-measured-effect)
 - [How to measure](#how-to-measure)
 
@@ -194,6 +195,18 @@ Facts that shaped the design:
 3. A `matches` pattern runs in the Rust `regex` engine of pydantic-core, with one validator for each distinct pattern. A document with no failure never raises the error that a mismatch needs.
 4. The second `json.loads` is the reason for 25 ms of the cost and for the decoded document in the peak. The check cannot use the model, because the queries select nodes of the JSON text, and the model has Python names and types.
 
+## Reference resolution
+
+Python 3.14.8. `resolve_link` (#113) takes a `link` location of one typed document and returns the back-matter resource that it names. Each call serializes the whole document (`model_dump_json` and `json.loads`), then selects the links of the `index-back-matter-resource` rules on that JSON, so the cost of one call grows with the size of the document and has no part that depends on the link. The document is the catalog, which has 838 selected links. Each time is the median of 15 runs after one warm-up (`scripts/bench_resolve_link.py`).
+
+| Step | GC on | GC off |
+|---|---:|---:|
+| `resolve_link`, one call | 74.3 ms | 70.1 ms |
+| Serialization of the document | 41.6 ms | 37.6 ms |
+| Selection of the links | 32.5 ms | 32.7 ms |
+
+A loop that resolves each of the 838 links takes about 62 s. The library keeps no cache between calls, on purpose: the models are mutable, so a cache that keys on the document would return the links of an earlier state after the caller edits the document. A caller that resolves many links of a document that it does not change can read the back-matter resources once and look up the UUIDs itself.
+
 ## Design changes with a measured effect
 
 | Change | Effect | Measured on |
@@ -207,5 +220,6 @@ Facts that shaped the design:
 
 - `hatch run python scripts/bench_serialization.py` reports parse and serialize time, with the GC enabled and disabled.
 - `hatch run python scripts/bench_constraints.py` reports the parse time with and without the constraint step, the time of its stages, and the traced peak, with the GC enabled and disabled.
+- `hatch run python scripts/bench_resolve_link.py` reports the cost of one `resolve_link` call and its two steps, with the GC enabled and disabled.
 - `hatch run python scripts/bench_memory.py` reports the peak memory of the rows in [Memory](#memory). Both scripts read the catalog from `tests/.corpus_cache/`, which the first run of `hatch test` fills. Pass `--catalog` or `--catalog-dir` to use another copy.
 - Timing is not a CI test: four Pythons under xdist make it flaky. A pull request reports before and after numbers instead, with the GC enabled and disabled, and a change that claims a speedup states its numeric target first.

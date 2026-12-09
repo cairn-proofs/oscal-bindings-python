@@ -37,7 +37,6 @@ from support.corpus_resolver import (
 )
 from support.expected_failures import (
     PROFILES_ISSUE,
-    REFERENCES_ISSUE,
     REMOTE_CONSTRAINTS_ISSUE,
     expected_failures,
 )
@@ -330,13 +329,9 @@ def test_each_rule_selects_a_case_by_its_operation() -> None:
         {"id": "t", "operation": "resolve-import", "yaml": True},
     ]
     assert expected_failures(cases) == {
-        "i": REFERENCES_ISSUE,
-        "l": REFERENCES_ISSUE,
-        "d": REFERENCES_ISSUE,
         "p": PROFILES_ISSUE,
         "r": REMOTE_CONSTRAINTS_ISSUE,
         "r2": REMOTE_CONSTRAINTS_ISSUE,
-        "t": REFERENCES_ISSUE,
     }
 
 

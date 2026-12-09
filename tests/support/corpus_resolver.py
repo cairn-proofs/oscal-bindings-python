@@ -24,7 +24,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from oscal_bindings import OscalReadError
 
@@ -64,8 +64,7 @@ def yaml_mismatch(case: dict[str, Any]) -> bool:
     return case.get("yaml", BINDING_OFFERS_YAML) is not BINDING_OFFERS_YAML
 
 
-@dataclass(frozen=True)
-class Resolved:
+class Resolved(NamedTuple):
     """The result of a resolver: the bytes and the retrieval URI."""
 
     content: bytes

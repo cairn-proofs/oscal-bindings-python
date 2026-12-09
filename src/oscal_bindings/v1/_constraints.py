@@ -972,6 +972,25 @@ def _result(
     ]
 
 
+def index_has_key_locations(
+    document: Any, index_name: str, manifest: Manifest | None = None
+) -> set[tuple[str | int, ...]]:
+    """Return the locations that the `index-has-key` entries of an index select.
+
+    The result holds the target locations of each entry whose `index-name` is
+    ``index_name``. It does not run the key test, so a selected location can
+    name a target that has no key in the index.
+    """
+    manifest = manifest or load_manifest()
+    run = _Run(document, None, manifest)
+    return {
+        run.location(node)
+        for entry in manifest.by_kind["index-has-key"]
+        if entry.index_name == index_name
+        for node in run.entry_nodes(entry)
+    }
+
+
 def check_document(document: Any, manifest: Manifest | None = None) -> list[Failure]:
     """Evaluate the manifest on a decoded OSCAL document (CNS-017).
 

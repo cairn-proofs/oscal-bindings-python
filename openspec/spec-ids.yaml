@@ -35,6 +35,9 @@ prefixes:
   PYB:
     capability: binding-conformance-record
     next: 5
+  RSL:
+    capability: reference-operation-surface
+    next: 5
   YRL:
     capability: yaml-resource-limit
     next: 10

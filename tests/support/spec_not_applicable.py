@@ -184,14 +184,10 @@ NOT_APPLICABLE: dict[str, str] = {
         "The corpus cases of this scenario apply to a binding without YAML, and "
         "this binding offers YAML."
     ),
-    "REF-011.02": (
-        "KNOWN GAP #113: the binding has no operation that resolves a link to a "
-        "back-matter resource yet, so no test shows the not-found category for a "
-        "reference link with no resource."
-    ),
     "REF-012.01": (
-        "KNOWN GAP #113: the binding offers no resolver yet, so no test shows "
-        "that a resolver reports the read-error category for a refused scheme."
+        "Optional rule (REF-012): the binding offers no resolver. It accepts "
+        "only a resolver from the caller, so no resolver of this binding "
+        "refuses a URI scheme."
     ),
     # -- schema-versioning --------------------------------------------------------
     # -- serialization ------------------------------------------------------------
