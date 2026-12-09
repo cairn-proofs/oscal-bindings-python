@@ -26,8 +26,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 from strategies import LEAF_ELEMENT_TYPES, leaf_instance_strategy
 from support.oscal_shape import DEFAULT_PATHS, assert_valid_oscal_shape
+from support.schema_parse import parse_schema_only
 
-from oscal_bindings import parse_oscal, serialize_oscal
+from oscal_bindings import serialize_oscal
 from oscal_bindings.v1.models import (
     BackMatterResourceRlink,
     DocumentId,
@@ -65,7 +66,7 @@ def test_corpus_default_paths_equal_serialize_oscal(
     """Bare ``model_dump_json`` and ``to_json`` match ``serialize_oscal`` (2.1-2.3)."""
     corpus_doc = data.draw(st.sampled_from(all_corpus_docs), label="doc")
     where = f"{corpus_doc.corpus_name}:{corpus_doc.rel_path}"
-    doc = parse_oscal(corpus_doc.raw_bytes)
+    doc = parse_schema_only(corpus_doc.raw_bytes)
     expected = json.loads(serialize_oscal(doc))
 
     dumped = json.loads(doc.model_dump_json())

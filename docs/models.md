@@ -35,6 +35,18 @@ except OscalBuilderError as e:
     print(e.errors)
 ```
 
+A builder also checks the element that it builds against the constraint manifest, as `validate_element` does. A hash value with the wrong number of digits for its algorithm, or a resource with two rlinks that have the same `href` and `media-type`, raises `OscalBuilderError`. Each constraint failure is one entry of `errors`. It has the `type` `constraint_failure`, the `id` of the manifest entry, the `msg`, the `input` (the value of the failing node), and the tuple `loc` of the path of the failing node in the element, such as `("value",)` or `("rlinks", 1)`:
+
+```python
+try:
+    make_hash(digest[:63])             # SHA-256 needs 64 digits
+except OscalBuilderError as e:
+    e.errors[0]["id"]                  # 'oscal-check-hash-length-SHA2-3-256'
+    e.errors[0]["loc"]                 # ('value',)
+```
+
+**Breaking change:** a builder used to accept a hash of any length and a resource with duplicate rlinks.
+
 ## Field names vs. OSCAL names
 
 Python code can use field names; OSCAL data must use OSCAL names.

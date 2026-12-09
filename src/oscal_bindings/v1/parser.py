@@ -15,7 +15,13 @@ from pydantic import ValidationError
 
 from oscal_bindings.v1._base import DOCUMENT_TYPE_ERROR
 from oscal_bindings.v1._branches import select_branch_errors
-from oscal_bindings.v1._locations import locate_entries
+from oscal_bindings.v1._constraints import (
+    Failure,
+    check_document,
+    failure_message,
+    json_load,
+)
+from oscal_bindings.v1._locations import locate_entries, normalized_path
 from oscal_bindings.v1.models import (
     AssessmentPlanDocument,
     AssessmentResultsDocument,
@@ -63,7 +69,8 @@ class OscalParseError(Exception):
     with ``error.limit is not None``.
 
     ``errors`` holds the structured entries. Each has the keys ``type``,
-    ``location``, ``msg``, and ``input``. ``location`` is the Normalized Path
+    ``location``, ``msg``, and ``input``. An entry for a constraint failure
+    (see below) also has the key ``id``. ``location`` is the Normalized Path
     (RFC 9535) of the failing node, such as ``$['catalog']['metadata']``. It
     names no wrapper class and no union member. For a missing member or an
     unknown member it is the path of the object that holds the member. A
@@ -82,6 +89,17 @@ class OscalParseError(Exception):
     that names no document type gives one ``oscal_document_type`` entry at the
     ``location`` ``$``. For a JSON object, its
     ``msg`` names the keys of the object.
+
+    A document that conforms to the schema and fails the constraint manifest of
+    the pinned spec artifact (the rules that the schema cannot state, such as the
+    length of a hash value) gives one entry for each constraint failure. The
+    entry has the ``type`` ``constraint_failure``, the ``id`` of the manifest
+    entry that fails, the ``location`` of the failing node, a ``msg`` that names
+    the ``id``, and the ``input`` rule above, with the value of the failing node
+    (for a ``has-cardinality`` entry, the context node). The entries are in the
+    order of their locations, and entries at one location are in the order of
+    the manifest. Only an entry for a constraint failure has the key ``id``. A
+    document that fails the schema, or a limit, gives no constraint entry.
     """
 
     #: The ``input`` of an entry whose failing value is an object or an array.
@@ -255,11 +273,41 @@ def _reject_duplicate_keys(data: str | bytes) -> None:
         raise OscalParseError(failure)
 
 
-def _parse_json(data: str | bytes, *, check_duplicate_keys: bool) -> OscalDocument:
+def _constraint_failures(data: str | bytes) -> list[Failure]:
+    """Evaluate the constraint manifest on the JSON text of a schema-valid document.
+
+    Call it only on input that validation accepted.
+    """
+    return check_document(json_load(data))
+
+
+def _constraint_entries(failures: list[Failure]) -> list[dict[str, Any]]:
+    """Give each failure as a structured entry of a parse error (PRS-015)."""
+    omitted = OscalParseError.OMITTED_INPUT
+    return [
+        {
+            "type": "constraint_failure",
+            "location": normalized_path(failure.location),
+            "msg": failure_message(failure),
+            "input": omitted
+            if isinstance(failure.value, dict | list)
+            else failure.value,
+            "id": failure.id,
+        }
+        for failure in failures
+    ]
+
+
+def _parse_json(
+    data: str | bytes, *, check_duplicate_keys: bool, check_constraints: bool = True
+) -> OscalDocument:
     """Implement `parse_oscal`.
 
     The YAML parsers pass ``check_duplicate_keys=False``: the YAML reader
     rejects a duplicate key itself, so the JSON text that it builds has none.
+    A YAML parse that already has scalar grammar failures passes
+    ``check_constraints=False``: its text holds stand-ins for the failed
+    scalars, so a constraint result would not describe the input (PRS-015).
     """
     limit: dict[str, Any] | None = None
     errors: list[Any] = []
@@ -284,7 +332,11 @@ def _parse_json(data: str | bytes, *, check_duplicate_keys: bool) -> OscalDocume
         # and a rejected one keeps its own error (design D1).
         if check_duplicate_keys:
             _reject_duplicate_keys(data)
-        return doc
+        # A document that the schema accepts can still fail a constraint.
+        failures = _constraint_failures(data) if check_constraints else []
+        if not failures:
+            return doc
+        errors = _constraint_entries(failures)
     # Raised outside the handler, so that neither __cause__ nor __context__
     # holds the ValidationError and its copy of the input.
     if limit is not None:
@@ -312,10 +364,13 @@ def parse_oscal(data: str | bytes) -> OscalDocument:
     Raises:
         OscalParseError: If the input is not valid JSON, contains
             invalid UTF-8 bytes, does not conform to the OSCAL schema,
-            exceeds the JSON depth limit or the JSON digit limit, or has an
-            object with two members of the same key. A document with a schema
-            fault or a limit fault gets that error, not the duplicate-key
-            error.
+            exceeds the JSON depth limit or the JSON digit limit, has an
+            object with two members of the same key, or conforms to the schema
+            and fails the constraint manifest (a rule that the schema cannot
+            state, such as the length of a hash value). A document with a schema
+            fault or a limit fault gets that error, not the duplicate-key error
+            and no constraint failure. A constraint failure gives one entry for
+            each failure, with the ``id`` of its manifest entry.
     """
     return _parse_json(data, check_duplicate_keys=True)
 
@@ -386,19 +441,19 @@ def validate_oscal(data: str | bytes) -> bool:
 
     Args:
         data: A JSON document (`str` or `bytes`) to validate against
-            the OSCAL schema.
+            the OSCAL schema and the constraint manifest.
 
     Returns:
         True if the document is valid, False otherwise. An object with two
-        members of the same key makes the document invalid.
+        members of the same key makes the document invalid, and so does a
+        failure of the constraint manifest (see `parse_oscal`).
     """
     try:
         OscalDocument.model_validate_json(data)
         _reject_duplicate_keys(data)
+        return not _constraint_failures(data)
     except (ValidationError, ValueError, OscalParseError):
         return False
-    else:
-        return True
 
 
 # --- Typed convenience parsers ---

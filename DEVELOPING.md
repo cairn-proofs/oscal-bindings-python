@@ -123,7 +123,7 @@ base class outside the package (`datetime`, `OSError`), name the member with its
 
 Every type name comes from the naming manifest, `names.json`, of the pinned spec artifact of the store
 [cairn-proofs/oscal-bindings-specs](https://github.com/cairn-proofs/oscal-bindings-specs). The binding holds no naming
-rule for a manifest type. `hatch run generate` runs three steps:
+rule for a manifest type. `hatch run generate` runs four steps:
 
 1. `scripts/hoist_names.py` writes `build/codegen/oscal_complete_schema.json` (git-ignored).
    1. It fetches the spec artifact that `scripts/spec_artifact.py` pins (`0.11.0+oscal.1.2.3`, by sha256) through
@@ -181,6 +181,12 @@ path is a non-zero exit. The script writes `--output` through a temporary file i
 `os.replace`, and on a failure it writes nothing to `--output`. Thus a failed `hatch run generate` leaves the committed
 `models.py` as it was.
 
+4. `scripts/ship_constraints.py` copies `manifest/<release>/constraints.json` of the same pinned artifact, byte for
+   byte, to `src/oscal_bindings/v1/constraints.json` (`artifact_paths(...).constraints`). The package reads this data
+   file at run time with `importlib.resources`, so an installed wheel needs no spec artifact and no network. The step
+   writes through a temporary file and `os.replace`, and on a failure it leaves the committed file as it was.
+   `tests/test_constraints_data.py` compares the shipped bytes with the pinned file.
+
 The repo holds no copy of the OSCAL schema. The pinned spec artifact supplies it, and the pin is the only selector of
 the OSCAL release. Generation and `hatch test` share the pin in `scripts/spec_artifact.py` and the cache
 `tests/.corpus_cache/`. On a cold cache, `hatch run generate` and `hatch test` need network access. An sdist checkout
@@ -188,8 +194,9 @@ also needs network access to run `generate`, because the sdist does not ship the
 does not need the schema, because the sdist ships `models.py`. `scripts/` is not a package: a script imports its
 siblings by plain name, and tests load scripts through `tests/support/scripts.py`.
 
-CI runs `git diff --exit-code -- src/oscal_bindings/v1/models.py` after `hatch run generate`, in the `checks` job.
-A difference fails that job (and so `build`), so the committed `models.py` must be what the pin generates.
+CI runs `git diff --exit-code -- src/oscal_bindings/v1/models.py src/oscal_bindings/v1/constraints.json` after
+`hatch run generate`, in the `checks` job. A difference fails that job (and so `build`), so the committed `models.py`
+and the committed `constraints.json` must be what the pin generates.
 
 To change a type name, change the manifest in the store, release a new spec artifact, and move the pin. Never rename a
 manifest type in the post-processor.
@@ -236,8 +243,8 @@ names it, except `__oscal_schema_version__`.
 3. Run `hatch run generate`. If a guard fails, fix the manifest in the store. Do not add a rename to the
    post-processor.
 4. Run `hatch test --all`.
-5. Commit the regenerated `src/oscal_bindings/v1/models.py` with the pin. The CI drift check fails when the committed
-   file is not what the pin generates.
+5. Commit the regenerated `src/oscal_bindings/v1/models.py` and `src/oscal_bindings/v1/constraints.json` with the pin.
+   The CI drift check fails when a committed file is not what the pin generates.
 6. Set `version` in `spec-pin.json` to the new `SPEC_ARTIFACT_VERSION`, in the same commit. The README sticker reads
    this file, and a test (`tests/test_spec_pin_sticker.py`) fails when the two differ.
 
@@ -246,8 +253,9 @@ A reviewer of the pull request checks these items:
 1. `SPEC_ARTIFACT_SHA256` equals the value in `SHA256SUMS` of the published store release.
 2. The URL keeps the owner and the repository `cairn-proofs/oscal-bindings-specs`. A test checks that the URL starts
    with `https://github.com/cairn-proofs/oscal-bindings-specs/releases/download/`.
-3. The pull request commits the regenerated `models.py`. Read its diff as schema-driven change only. The pin shows
-   only a version and a hash, so this diff is the reviewable record of what the pin generates.
+3. The pull request commits the regenerated `models.py` and `constraints.json`. Read their diffs as schema-driven
+   change only. The pin shows only a version and a hash, so these diffs are the reviewable record of what the pin
+   generates.
 4. `__oscal_schema_version__` moves with the release of the pin.
 5. CI keeps no cache of `tests/.corpus_cache/`. If a CI cache is added, it must check the archive sha256 on each hit.
 
@@ -302,6 +310,7 @@ src/oscal_bindings/
     __init__.py            # Public API re-exports + __oscal_schema_version__
     _base.py               # OscalBaseModel: base class for generated object models
     models.py              # Generated + post-processed Pydantic models
+    constraints.json       # Constraint manifest of the pinned artifact (generated data; copied by generate)
     parser.py              # parse/serialize/validate + per-type typed parsers
     extensions/            # Hand-written helpers layered on the generated models
       __init__.py
@@ -318,6 +327,7 @@ scripts/
   hoist_names.py           # Writes build/codegen/oscal_complete_schema.json with manifest-named definitions
   build_docs.py            # Runs pdoc with corrections for the generated models, then checks the output
   postprocess_models.py    # Phase 1 structure fixes, added manifest types, and guards against the manifest
+  ship_constraints.py      # Copies constraints.json of the pinned artifact to the package data
 tests/
   test_parser.py           # Parser / serializer / validator tests
   test_document.py         # OscalDoc facade tests

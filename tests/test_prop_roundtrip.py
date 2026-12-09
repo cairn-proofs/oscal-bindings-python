@@ -13,8 +13,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from support.corpus import CorpusDoc
+from support.schema_parse import parse_schema_only
 
-from oscal_bindings import OscalDoc, OscalDocument, parse_oscal, serialize_oscal
+from oscal_bindings import OscalDoc, OscalDocument, serialize_oscal
 
 
 def _doc_id(doc: CorpusDoc) -> str:
@@ -36,7 +37,7 @@ def _round_trip(doc: CorpusDoc, model: OscalDocument) -> OscalDocument:
     with _identify(doc, "serialize_oscal"):
         text = serialize_oscal(model)
     with _identify(doc, "parse_oscal (re-parse)"):
-        return parse_oscal(text)
+        return parse_schema_only(text)
 
 
 def set_metadata_remarks(model: OscalDocument, text: str) -> OscalDocument:
@@ -70,7 +71,7 @@ def test_round_trip_preserves_model(
     """
     doc = data.draw(st.sampled_from(all_corpus_docs), label="doc")
     with _identify(doc, "parse_oscal"):
-        first = parse_oscal(doc.raw_bytes)
+        first = parse_schema_only(doc.raw_bytes)
     second = _round_trip(doc, first)
     assert second == first, f"round-trip changed the model for {_doc_id(doc)}"
 
@@ -92,7 +93,7 @@ def test_mutated_documents_still_round_trip(
     # text is schema-valid (including characters that need JSON escaping).
     remarks = data.draw(st.text(min_size=1), label="remarks")
     with _identify(doc, "parse_oscal"):
-        original = parse_oscal(doc.raw_bytes)
+        original = parse_schema_only(doc.raw_bytes)
     mutated = set_metadata_remarks(original, remarks)
     reparsed = _round_trip(doc, mutated)
     assert reparsed == mutated, (
@@ -115,7 +116,7 @@ def test_bytes_and_str_parse_identically(
     """
     doc = data.draw(st.sampled_from(all_corpus_docs), label="doc")
     with _identify(doc, "parse_oscal (bytes)"):
-        from_bytes = parse_oscal(doc.raw_bytes)
+        from_bytes = parse_schema_only(doc.raw_bytes)
     with _identify(doc, "parse_oscal (str)"):
-        from_str = parse_oscal(doc.raw_bytes.decode("utf-8"))
+        from_str = parse_schema_only(doc.raw_bytes.decode("utf-8"))
     assert from_bytes == from_str, f"bytes and str parses differ for {_doc_id(doc)}"

@@ -823,7 +823,7 @@ def parse_oscal_yaml(data: str | bytes) -> OscalDocument:
         return _parse_json(text, check_duplicate_keys=False)
     schema_entries: list[Any] = []
     try:
-        _parse_json(text, check_duplicate_keys=False)
+        _parse_json(text, check_duplicate_keys=False, check_constraints=False)
     except OscalParseError as exc:
         if exc.limit is not None:
             raise

@@ -58,6 +58,7 @@ def test_artifact_paths_are_inside_the_root(tmp_path: Path) -> None:
     assert paths.names == tmp_path / "manifest/1.2.3/names.json"
     assert paths.names_schema == tmp_path / "manifest/names.schema.json"
     assert paths.corpus == tmp_path / "corpus/1.2.3"
+    assert paths.constraints == tmp_path / "manifest/1.2.3/constraints.json"
 
 
 def test_ensure_spec_artifact_fetch_failure_raises(tmp_path: Path) -> None:
@@ -241,6 +242,7 @@ def test_real_artifact_holds_every_path() -> None:
     assert paths.schema.is_file()
     assert paths.names.is_file()
     assert paths.names_schema.is_file()
+    assert paths.constraints.is_file()
     assert (paths.corpus / "cases.json").is_file()
 
 

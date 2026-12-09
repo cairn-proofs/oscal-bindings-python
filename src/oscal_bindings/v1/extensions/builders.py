@@ -7,8 +7,11 @@ validated model instance.
 
 Each helper validates a JSON-shaped object with `model_validate` one time, so
 the model validates each item of a list input, also an item that the caller
-made with `model_construct`. Each helper raises `OscalBuilderError` for each
-invalid input. It never raises `pydantic.ValidationError`.
+made with `model_construct`. It then checks the built element against the
+constraint manifest of the pinned spec artifact, as `validate_element` does, so
+a hash of the wrong length, or a resource with two rlinks that have the same
+target, is an error. Each helper raises `OscalBuilderError` for each invalid
+input. It never raises `pydantic.ValidationError`.
 """
 
 from __future__ import annotations
@@ -19,6 +22,11 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from oscal_bindings.v1._constraints import failure_message
+from oscal_bindings.v1.extensions.validate_element import (
+    _pascal_to_kebab,
+    constraint_failures,
+)
 from oscal_bindings.v1.models import (
     BackMatterResource,
     BackMatterResourceRlink,
@@ -40,6 +48,13 @@ class OscalBuilderError(ValueError):
     catches it. `errors` holds the structured entries, in the Pydantic entry
     shape (`type`, `loc`, `msg`, `input`). When the failure comes from model
     validation, `__cause__` is the original `pydantic.ValidationError`.
+
+    When the element conforms to the schema and fails the constraint manifest,
+    `errors` holds one entry for each constraint failure. Each has the `type`
+    `constraint_failure`, the `id` of the manifest entry, the `msg`, the value
+    `input` of the failing node, and the tuple `loc` of the segments of the
+    location of the failing node after `$[0]` (a name is a `str`, an index is
+    an `int`). `__cause__` is `None` then.
     """
 
     def __init__(self, message: str, errors: list[Any] | None = None) -> None:
@@ -52,17 +67,36 @@ def _key_error(error_type: str, msg: str, value: Any) -> OscalBuilderError:
     return OscalBuilderError(f"Invalid key: {msg}", [entry])
 
 
+def _invalid(model: type[BaseModel], entries: list[Any]) -> OscalBuilderError:
+    count = len(entries)
+    plural = "s" if count != 1 else ""
+    return OscalBuilderError(
+        f"Invalid {model.__name__}: {count} validation error{plural}", entries
+    )
+
+
 def _validate(model: type[_M], obj: dict[str, Any]) -> _M:
+    """Validate ``obj`` against the schema, then the constraint manifest."""
     try:
-        return model.model_validate(obj)
+        built = model.model_validate(obj)
     except ValidationError as exc:
-        entries = exc.errors(include_url=False)
-        count = len(entries)
-        raise OscalBuilderError(
-            f"Invalid {model.__name__}: {count} validation "
-            f"error{'s' if count != 1 else ''}",
-            list(entries),
-        ) from exc
+        raise _invalid(model, list(exc.errors(include_url=False))) from exc
+    failures = constraint_failures(built, _pascal_to_kebab(model.__name__))
+    if failures:
+        raise _invalid(
+            model,
+            [
+                {
+                    "type": "constraint_failure",
+                    "id": failure.id,
+                    "loc": failure.location[1:],
+                    "msg": failure_message(failure),
+                    "input": failure.value,
+                }
+                for failure in failures
+            ],
+        )
+    return built
 
 
 def _json_item(item: Any) -> Any:

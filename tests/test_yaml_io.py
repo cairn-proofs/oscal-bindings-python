@@ -306,6 +306,20 @@ class TestEveryBadScalarIsReported:
         assert types[0] == "yaml_boolean_grammar"
         assert "extra_forbidden" in types[1:]
 
+    def test_a_bad_boolean_gives_no_constraint_entry(self) -> None:
+        # The JSON step reads a stand-in for the bad boolean, so the text meets
+        # the schema. It also holds a property name that the constraint manifest
+        # rejects, and the parse error holds no entry for that (PRS-015).
+        text = _profile_with_as_is("yes").replace(
+            "title: T", "title: T\n    props:\n      - {name: bogus, value: v}"
+        )
+        assert [e["type"] for e in _parse_errors(text)] == ["yaml_boolean_grammar"]
+        extra = text.replace("title: T", "title: T\n    x: 1")
+        types = [e["type"] for e in _parse_errors(extra)]
+        assert types[0] == "yaml_boolean_grammar"
+        assert "extra_forbidden" in types[1:]
+        assert "constraint_failure" not in types
+
     def test_a_bad_scalar_behind_an_alias_gets_an_entry_for_each_use(self) -> None:
         text = _component_with_start("&n 0x10").replace("end: 443", "end: *n")
         errors = _parse_errors(text)
@@ -341,8 +355,12 @@ class TestEveryBadScalarIsReported:
             "limit", errors=[{"type": "json_depth_limit"}], limit="json_depth"
         )
 
-        def fail(_text: str, *, check_duplicate_keys: bool) -> None:
+        def fail(
+            _text: str, *, check_duplicate_keys: bool, check_constraints: bool
+        ) -> None:
             assert check_duplicate_keys is False
+            # The text holds stand-ins for the bad scalars: no constraint result.
+            assert check_constraints is False
             raise limit
 
         monkeypatch.setattr(_yaml_loader, "_parse_json", fail)
@@ -380,20 +398,26 @@ class TestEveryBadScalarIsReported:
 class TestScalarTyping:
     def test_number_form_at_string_location_stays_string(self) -> None:
         # YML-004.01.
-        assert _metadata("props: [{name: a, value: 1.0}]")["props"][0]["value"] == "1.0"
+        assert (
+            _metadata("props: [{name: a, ns: urn:x, value: 1.0}]")["props"][0]["value"]
+            == "1.0"
+        )
 
     def test_boolean_form_at_string_location_stays_string(self) -> None:
         # YML-004.03.
-        assert _metadata("props: [{name: a, value: yes}]")["props"][0]["value"] == "yes"
+        assert (
+            _metadata("props: [{name: a, ns: urn:x, value: yes}]")["props"][0]["value"]
+            == "yes"
+        )
 
     def test_null_forms_at_string_location(self) -> None:
         # YML-004.04: plain null, ~, and empty keep their text.
         md = _metadata(
             """\
             props:
-              - {name: a, value: x, remarks: null}
-              - {name: b, value: y, remarks: ~}
-              - {name: c, value: z, remarks: }
+              - {name: a, ns: urn:x, value: x, remarks: null}
+              - {name: b, ns: urn:x, value: y, remarks: ~}
+              - {name: c, ns: urn:x, value: z, remarks: }
             """
         )
         assert [p["remarks"] for p in md["props"]] == ["null", "~", ""]
@@ -401,7 +425,10 @@ class TestScalarTyping:
     def test_scalar_tag_ignored_at_string_location(self) -> None:
         # YML-004.05: !!int 7 at a string location is the string "7".
         assert (
-            _metadata("props: [{name: a, value: !!int 7}]")["props"][0]["value"] == "7"
+            _metadata("props: [{name: a, ns: urn:x, value: !!int 7}]")["props"][0][
+                "value"
+            ]
+            == "7"
         )
 
     def test_quoted_scalar_at_number_location_is_number(self) -> None:
@@ -433,7 +460,10 @@ class TestScalarTyping:
     def test_alias_is_read_at_its_own_location(self) -> None:
         # YML-009.01: one anchored scalar is a number at `start` and a string at
         # a property `value`.
-        text = _component_with_start("&n 443") + "      props: [{name: p, value: *n}]\n"
+        text = (
+            _component_with_start("&n 443")
+            + "      props: [{name: p, ns: urn:x, value: *n}]\n"
+        )
         cd = _json_value(parse_oscal_yaml(text))["component-definition"]["components"][
             0
         ]
@@ -510,7 +540,9 @@ class TestStructureRules:
 
     def test_later_anchor_redefines_an_earlier_one(self) -> None:
         # YAML 1.2: an alias refers to the most recent node with its anchor.
-        md = _metadata("remarks: &r first\nprops: [{name: &r a, value: *r}]\n")
+        md = _metadata(
+            "remarks: &r first\nprops: [{name: &r a, ns: urn:x, value: *r}]\n"
+        )
         assert md["props"][0]["value"] == "a"
 
 
@@ -718,14 +750,14 @@ class TestYamlStructure:
     def test_a_sequence_of_mappings_keeps_keys_and_item_order(self) -> None:
         text = HEAD + (
             "    props:\n"
-            "      - {name: c, value: 1}\n"
-            "      - {name: a, value: 2}\n"
-            "      - {name: b, value: 3}\n"
+            "      - {name: c, ns: urn:x, value: 1}\n"
+            "      - {name: a, ns: urn:x, value: 2}\n"
+            "      - {name: b, ns: urn:x, value: 3}\n"
         )
         value = json.loads(to_json_text(text))
         props = value["catalog"]["metadata"]["props"]
         assert isinstance(props, list)
-        assert [list(p) for p in props] == [["name", "value"]] * 3
+        assert [list(p) for p in props] == [["name", "ns", "value"]] * 3
         assert [p["name"] for p in props] == ["c", "a", "b"]
         assert [p["value"] for p in props] == ["1", "2", "3"]
         assert list(value["catalog"]["metadata"]) == [
@@ -823,7 +855,7 @@ class TestSerializeOscalYaml:
         # YML-008.03: the loaded output holds no None at any depth, including
         # for a document whose string values spell `null`.
         doc = parse_oscal_yaml(
-            HEAD + "    props: [{name: a, value: null, remarks: ~}]\n"
+            HEAD + "    props: [{name: a, ns: urn:x, value: null, remarks: ~}]\n"
         )
         loaded = yaml.safe_load(serialize_oscal_yaml(doc))
         assert None not in _values(loaded)
@@ -853,14 +885,21 @@ def _wide_alias(width: int, copies: int) -> str:
     """
     items = ", ".join(["x"] * width)
     lines = [HEAD, f"    remarks: &w [{items}]\n", "    props:\n"]
-    lines += ["      - {name: n, value: v, remarks: *w}\n" for _ in range(copies)]
+    # Each property differs in its value, so no uniqueness constraint fails.
+    lines += [
+        f"      - {{name: n, ns: urn:x, value: v{i}, remarks: *w}}\n"
+        for i in range(copies)
+    ]
     return "".join(lines)
 
 
 def _scalar_alias(size: int, copies: int) -> str:
     """Anchor one scalar of ``size`` characters and repeat it ``copies`` times."""
     lines = [HEAD, f"    remarks: &s {'x' * size}\n", "    props:\n"]
-    lines += ["      - {name: n, value: v, remarks: *s}\n" for _ in range(copies)]
+    lines += [
+        f"      - {{name: n, ns: urn:x, value: v{i}, remarks: *s}}\n"
+        for i in range(copies)
+    ]
     return "".join(lines)
 
 
@@ -941,7 +980,9 @@ class TestAliasBudget:
         _not_a_limit(_wide_alias(999, 99))
 
     def test_alias_to_a_collection_of_about_one_hundred_entries_parses(self) -> None:
-        items = "".join(f"      - {{name: n{i}, value: v}}\n" for i in range(100))
+        items = "".join(
+            f"      - {{name: n{i}, ns: urn:x, value: v}}\n" for i in range(100)
+        )
         resources = "".join(
             f"    - uuid: 7d2b6c1e-3f4a-4b5c-8d6e-9f0a1b2c3d5{i}\n      props: *p\n"
             for i in range(3)
@@ -961,7 +1002,8 @@ class TestAliasBudget:
         # limits would admit through aliases, and they parse.
         filler = "y" * 600
         items = "".join(
-            f"      - {{name: n{i}, value: '{filler}'}}\n" for i in range(2_000)
+            f"      - {{name: n{i}, ns: urn:x, value: '{filler}'}}\n"
+            for i in range(2_000)
         )
         assert len(items) > ALIAS_CHAR_LIMIT
         md = _json_value(parse_oscal_yaml(HEAD + "    props:\n" + items))["catalog"][
@@ -1215,6 +1257,14 @@ def _typed_yaml_text(wrapper_name: str) -> str:
 
     instance = synthesize_instance(getattr(ob.v1.models, wrapper_name))
     value = json.loads(instance.model_dump_json(by_alias=True, exclude_none=True))
+    if wrapper_name == "SystemSecurityPlanDocument":
+        # The constraints need one by-component for each implemented requirement.
+        plan = value["system-security-plan"]
+        component = plan["system-implementation"]["components"][0]["uuid"]
+        requirement = plan["control-implementation"]["implemented-requirements"][0]
+        requirement["by-components"] = [
+            {"component-uuid": component, "uuid": component, "description": "x"}
+        ]
     return yaml.safe_dump(value)
 
 

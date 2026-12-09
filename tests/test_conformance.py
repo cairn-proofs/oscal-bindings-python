@@ -31,10 +31,7 @@ from support.corpus_resolver import (
     check_requests,
     yaml_mismatch,
 )
-from support.expected_failures import (
-    detail_expected_failures,
-    expected_failures,
-)
+from support.expected_failures import expected_failures
 from support.spec_artifact import corpus_root, schema_path
 
 import oscal_bindings as ob
@@ -225,7 +222,7 @@ def _load_cases(
     detail: bool = False,
 ) -> list[Any]:
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
-    issues = detail_expected_failures(cases) if detail else expected_failures(cases)
+    issues = {} if detail else expected_failures(cases)
     params = []
     for case in cases:
         if not case["operation"].startswith(operation_prefix):
@@ -759,7 +756,7 @@ def test_yaml_case_with_the_pure_python_parser(
 def test_every_expected_failure_names_a_corpus_case() -> None:
     """Each case id that a local expected-failure rule gives is in the pinned corpus."""
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
-    listed = set(expected_failures(cases)) | set(detail_expected_failures(cases))
+    listed = set(expected_failures(cases))
     stale = sorted(listed - {case["id"] for case in cases})
     assert stale == [], f"expected failures not in the pinned corpus: {stale}"
 

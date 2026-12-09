@@ -50,7 +50,10 @@ def _catalog(metadata: dict[str, Any] | None = None, **body: Any) -> dict[str, A
 
 
 def _with_prop(**prop: Any) -> dict[str, Any]:
-    return _catalog(_metadata(props=[{"name": "n", "value": "v", **prop}]))
+    # A property outside the OSCAL namespace can have any name (the manifest
+    # lists the names of the OSCAL namespace only).
+    props = [{"name": "n", "ns": "urn:x", "value": "v", **prop}]
+    return _catalog(_metadata(props=props))
 
 
 def _with_link(href: str) -> dict[str, Any]:

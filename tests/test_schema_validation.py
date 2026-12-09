@@ -33,9 +33,10 @@ from typing import TYPE_CHECKING, Any
 import jsonschema_rs
 import pytest
 from support.corpus import AWS_CORPUS, NIST_CORPUS, CorpusDoc, load_corpus_docs
+from support.schema_parse import parse_schema_only
 from support.spec_artifact import schema_path
 
-from oscal_bindings import parse_oscal, serialize_oscal
+from oscal_bindings import serialize_oscal
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -111,7 +112,7 @@ def test_default_model_dump_json_is_schema_valid(corpus_doc: CorpusDoc) -> None:
     **Validates: Requirements 2.5**
     """
     where = f"{corpus_doc.corpus_name}:{corpus_doc.rel_path}"
-    doc = parse_oscal(corpus_doc.raw_bytes)
+    doc = parse_schema_only(corpus_doc.raw_bytes)
     errors = _schema_errors(json.loads(doc.model_dump_json()))
     if errors:
         # Triage context: does the explicit serializer or the raw input fail too?
@@ -130,7 +131,7 @@ def control_doc() -> Any:
     catalogs = [d for d in load_corpus_docs(NIST_CORPUS) if d.root_key == "catalog"]
     assert catalogs, "no NIST catalog in corpus"
     smallest = min(catalogs, key=lambda d: len(d.raw_bytes))
-    doc = parse_oscal(smallest.raw_bytes)
+    doc = parse_schema_only(smallest.raw_bytes)
     assert not _schema_errors(json.loads(doc.model_dump_json())), (
         f"control doc {smallest.rel_path} must be valid for the controls to mean much"
     )

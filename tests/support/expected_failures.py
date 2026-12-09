@@ -10,20 +10,16 @@ Each rule reads the fields of the corpus cases, so a pin move changes the
 mappings with no hand edit. A fix removes its rule, not a case entry. A case
 that the runner skips for its ``yaml`` field has no rule.
 
-1. A case with ``expected-constraints`` needs the evaluation of the metaschema
-   constraints (#102). It fails ``test_case`` and ``test_case_detail``. The rule
-   leaves out a ``check-remote-constraints`` case, which has rule 4.
-2. A ``resolve-import``, ``resolve-link``, or ``resolve-document-link`` case needs
+1. A ``resolve-import``, ``resolve-link``, or ``resolve-document-link`` case needs
    the operation of reference resolution (#113). It fails ``test_case``.
-3. A ``resolve-profile`` case needs the profile resolution (#114). It fails
+2. A ``resolve-profile`` case needs the profile resolution (#114). It fails
    ``test_case``.
-4. A ``check-remote-constraints`` case needs the operation and the evaluation of
-   the constraints that read another document (#115). A case with
-   ``expected-constraints`` needs #102 too, and it passes only after both, so it
-   gets #115, the later one. It fails ``test_case``.
+3. A ``check-remote-constraints`` case needs the operation and the evaluation of
+   the constraints that read another document (#115). It fails ``test_case``.
 
-``test_case_detail`` has no item for the five operations of rules 2 to 4.
-
+The evaluation of the metaschema constraints (#102) has no rule: each case with
+``expected-constraints`` passes, except the cases of rule 3.
+``test_case_detail`` has no item for the five operations of rules 1 to 3.
 ``test_record_conforms_to_store_schema`` is a strict expected failure of #103, the
 change that moves the traceability record to format 2 (``RECORD_ISSUE``).
 """
@@ -32,10 +28,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from support.corpus_resolver import RESOLUTION_OPERATIONS, yaml_mismatch
+from support.corpus_resolver import yaml_mismatch
 
 ISSUES = "https://github.com/cairn-proofs/oscal-bindings-python/issues"
-CONSTRAINTS_ISSUE = f"{ISSUES}/102"
 RECORD_ISSUE = f"{ISSUES}/103"
 REFERENCES_ISSUE = f"{ISSUES}/113"
 PROFILES_ISSUE = f"{ISSUES}/114"
@@ -55,7 +50,7 @@ def _issue(case: dict[str, Any]) -> str | None:
         return PROFILES_ISSUE
     if operation == "check-remote-constraints":
         return REMOTE_CONSTRAINTS_ISSUE
-    return CONSTRAINTS_ISSUE if "expected-constraints" in case else None
+    return None
 
 
 def expected_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
@@ -64,13 +59,4 @@ def expected_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
         c["id"]: issue
         for c in cases
         if not yaml_mismatch(c) and (issue := _issue(c)) is not None
-    }
-
-
-def detail_expected_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
-    """Map the id of each case that ``test_case_detail`` fails to its issue."""
-    return {
-        c["id"]: CONSTRAINTS_ISSUE
-        for c in cases
-        if "expected-constraints" in c and c["operation"] not in RESOLUTION_OPERATIONS
     }

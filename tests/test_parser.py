@@ -93,7 +93,14 @@ CATALOG_ALL_FIELDS = json.dumps(
                 "oscal-version": "1.2.1",
             },
             "params": [{"id": "p1"}],
-            "controls": [{"id": "c1", "title": "Control 1"}],
+            "controls": [
+                {
+                    "id": "c1",
+                    "title": "Control 1",
+                    # A control needs a statement part, or a withdrawn status.
+                    "parts": [{"name": "statement"}],
+                }
+            ],
             "groups": [{"id": "g1", "title": "Group 1"}],
         }
     }
