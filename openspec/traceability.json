@@ -314,6 +314,24 @@
         "ERR-008",
         "ERR-009"
       ]
+    },
+    {
+      "name": "OscalReferenceError",
+      "requirements": [
+        "ERR-001"
+      ]
+    },
+    {
+      "name": "OscalIntegrityError",
+      "requirements": [
+        "ERR-001"
+      ]
+    },
+    {
+      "name": "OscalResolutionError",
+      "requirements": [
+        "ERR-001"
+      ]
     }
   ],
   "requirements": {

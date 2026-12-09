@@ -47,6 +47,7 @@ Example:
 """
 
 from ._datetime import OscalDateTime
+from ._errors import OscalIntegrityError, OscalReferenceError, OscalResolutionError
 from .extensions import (
     DocumentId,
     ElementValidationError,
@@ -129,9 +130,12 @@ __all__ = [
     "OscalDoc",
     "OscalDocument",
     "OscalDocumentTypeMismatchError",
+    "OscalIntegrityError",
     "OscalLimitExceededError",
     "OscalParseError",
     "OscalReadError",
+    "OscalReferenceError",
+    "OscalResolutionError",
     "OscalUnknownElementTypeError",
     "OscalWrapper",
     "PlanOfActionAndMilestonesDocument",

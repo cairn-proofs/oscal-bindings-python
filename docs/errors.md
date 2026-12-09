@@ -85,3 +85,11 @@ An element holds no document, so the entries that look up a key in a document (`
 ## Error categories
 
 A typed parser (JSON or YAML) raises `OscalDocumentTypeMismatchError` for a document of another type. It is a subclass of `OscalParseError`, so `except OscalParseError` also catches it. `validate_element` raises `OscalUnknownElementTypeError` for an element type that the library does not recognize. That error is a category of its own, outside the parse errors. `validate_element` raises `OscalLimitExceededError` for an element over the [element depth limit](limits.md#element-validation). That error is a category of its own too, and its `limit` is `element_depth`. A file-path parse raises `FileNotFoundError` when no file can exist at the path, and `OscalReadError` for each other read failure (a directory, a permission failure, a loop of symbolic links). `OscalReadError` is a subclass of `OSError`, not of `OscalParseError` or of `FileNotFoundError`, so `except OSError` catches both file categories and `except OscalParseError` catches neither. Test the category of an error with `isinstance`.
+
+The resolution operations use three more categories. Each one has no parent category:
+
+1. `OscalReferenceError`: reference error.
+2. `OscalIntegrityError`: integrity error.
+3. `OscalResolutionError`: resolution error.
+
+Each class is a direct subclass of `Exception`. No class is a subclass of `OscalParseError` or `FileNotFoundError`, or of another class in this list. No current parse operation raises one of these errors. The reference-resolution and profile-resolution operations raise them when those operations arrive.
