@@ -1,6 +1,6 @@
 # Performance of oscal-bindings (Python)
 
-This file holds every performance number of the project: parse time, garbage collection, memory, YAML cost, and serialization time. The README, the `docs/` pages, `DEVELOPING.md`, and `AGENTS.md` point here and state no number of their own. A pull request that changes a number here updates this file in the same change.
+This file holds every performance number of the project: parse time, garbage collection, memory, YAML cost, serialization time, and the cost of the constraint check. The README, the `docs/` pages, `DEVELOPING.md`, and `AGENTS.md` point here and state no number of their own. A pull request that changes a number here updates this file in the same change.
 
 Absolute times depend on the machine, so compare ratios. Each section names its Python version. The document is the NIST SP 800-53 rev5 catalog (10.4 MB of JSON, 7.3 MB of YAML) unless a section says otherwise.
 
@@ -13,10 +13,13 @@ Absolute times depend on the machine, so compare ratios. Each section names its 
 - [Datatype checks](#datatype-checks)
 - [Error path: selected union branch](#error-path-selected-union-branch)
 - [Duplicate-key check](#duplicate-key-check)
+- [Constraint evaluation](#constraint-evaluation)
 - [Design changes with a measured effect](#design-changes-with-a-measured-effect)
 - [How to measure](#how-to-measure)
 
 ## Parse time and garbage collection
+
+These numbers are for the parse before the constraint check of #102. The check adds the time and memory in [Constraint evaluation](#constraint-evaluation).
 
 Python 3.14. A parse of the catalog takes about 60 ms of validation work. It creates about 174,000 objects that Python's cyclic garbage collector tracks. At the default GC threshold, the parse starts about 87 collections. Each collection also scans a part of the objects that the process already holds, so the GC time of a parse increases with the documents that your application keeps:
 
@@ -39,12 +42,12 @@ Peak traced memory of one parse, measured with `tracemalloc` on Python 3.14 (`sc
 
 | Input | Input size | Peak | Factor |
 |---|---|---|---|
-| Catalog, `parse_oscal` | 10.4 MB | 46 MB | about 4.4x |
-| Catalog, `parse_oscal_yaml` | 7.3 MB | 84 MB | about 11x |
+| Catalog, `parse_oscal` | 10.4 MB | 88 MB | about 8.4x |
+| Catalog, `parse_oscal_yaml` | 7.3 MB | 92 MB | about 12.5x |
 | Flow mapping of 150,000 unknown short keys, `parse_oscal` | 2.0 MB | 157 MB | about 79x |
 | Flow mapping of 150,000 unknown short keys, `parse_oscal_yaml` | 1.7 MB | 159 MB | about 94x |
 
-The mapping rows include the conversion of error entries to locations (#101); before it, they peaked at 144 MB and 148 MB. The catalog row includes about 10.5 MB for the text of the duplicate-key check, which does not raise the memory of the process. See [Duplicate-key check](#duplicate-key-check).
+The mapping rows include the conversion of error entries to locations (#101); before it, they peaked at 144 MB and 148 MB. The catalog row includes about 10.5 MB for the text of the duplicate-key check, which does not raise the memory of the process (see [Duplicate-key check](#duplicate-key-check)), and about 40 MB for the decoded document and the numbered walk of the constraint check (see [Constraint evaluation](#constraint-evaluation)). Before #102 the two catalog rows were 46 MB and 84 MB.
 
 The limits on alias expansion and nesting depth do not bound the size of the input. Memory grows linearly with the input size, at a higher factor for YAML than for JSON. A node-dense input costs more on both paths:
 
@@ -167,16 +170,42 @@ A rejected document is not scanned.
 
 The conversion of error entries to locations (`v1/_locations.py`) costs time and memory for an input with very many errors: see the mapping rows above, whose traced peak is 157 MB against 144 MB before #101. The first version of the conversion peaked at 191 MB. These changes cut it: it edits the entries in place and empties the input list, it asks Pydantic for no `url`, it caches the text of each field alias, and it checks for a contradicted shape entry only when one exists.
 
+## Constraint evaluation
+
+Python 3.14.8, pydantic 2.14.2, pydantic-core 2.50.2, Apple M4 Max. Since #102, `parse_oscal`, `validate_oscal`, and the other parse operations check a document that conforms to the schema against the constraint manifest of the pinned spec artifact. The check decodes the JSON text again with `json.loads`, numbers each node of the decoded document in one walk, and runs the 319 entries of the manifest on that walk. It runs only on a document that the validation accepted. The document is the catalog: 10.4 MB, 184,785 nodes, and no constraint failure. Each time is the median of 25 runs after one warm-up (`scripts/bench_constraints.py`).
+
+| Path | GC on | GC off |
+|---|---:|---:|
+| `parse_oscal(bytes)`, no constraint step (as before #102) | 79.9 ms | 65.7 ms |
+| `parse_oscal(bytes)` | 423 ms | 394 ms |
+| `validate_oscal(bytes)` | 434 ms | 404 ms |
+| Constraint step: JSON decode | 24.5 ms | 20.9 ms |
+| Constraint step: numbered walk | 46.3 ms | 46.2 ms |
+| Constraint step: all entries, walk included | 314 ms | 307 ms |
+
+| | Before #102 | Now |
+|---|---:|---:|
+| `tracemalloc` peak of `parse_oscal(bytes)` | 45.3 MB | 85.4 MB |
+| First load of the shipped manifest in a process (read and compile of 556 queries) | none | 20 ms |
+
+Facts that shaped the design:
+1. One evaluation of the manifest takes about 0.31 s on the catalog, and a parse takes about 5.3 times as long as before. A budget of 1 s for the evaluation held with room.
+2. The largest cost of the entries is the evaluation of filter expressions (`[?...]`) on the target nodes of the `allowed-values` entries. The numbered walk costs 46 ms, and a descendant segment (`..['x']`) then finds its nodes by binary search, with no scan of the subtree.
+3. A `matches` pattern runs in the Rust `regex` engine of pydantic-core, with one validator for each distinct pattern. A document with no failure never raises the error that a mismatch needs.
+4. The second `json.loads` is the reason for 24 ms of the cost and for the decoded document in the peak. The check cannot use the model, because the queries select nodes of the JSON text, and the model has Python names and types.
+
 ## Design changes with a measured effect
 
 | Change | Effect | Measured on |
 |---|---|---|
 | Union fields validate `left_to_right` (#43) | About 18% faster parse of the catalog, because validation stops at the first variant that validates, which is the variant that smart mode picks. | The catalog |
 | Duplicate-key check after the validation, on Latin-1 text (#101) | Cost, not a gain: +21 ms on the JSON parse of the catalog (58 ms to 80 ms with GC on), +10.5 MB on the traced peak, +10.5 MB on the resident set. | See [Duplicate-key check](#duplicate-key-check) |
+| The constraint check on each parse (#102) | Cost, not a gain: +343 ms on the JSON parse of the catalog (80 ms to 423 ms with GC on), +40 MB on the traced peak. | See [Constraint evaluation](#constraint-evaluation) |
 | An error entry keeps no copy of an object or array input (#42) | Peak of the 150,000-key invalid mapping: 297 MB to 144 MB. Held after the raise, for a catalog without `metadata`: 25.7 MB to 1.6 KB. | See [Memory](#memory) |
 
 ## How to measure
 
 - `hatch run python scripts/bench_serialization.py` reports parse and serialize time, with the GC enabled and disabled.
+- `hatch run python scripts/bench_constraints.py` reports the parse time with and without the constraint step, the time of its stages, and the traced peak, with the GC enabled and disabled.
 - `hatch run python scripts/bench_memory.py` reports the peak memory of the rows in [Memory](#memory). Both scripts read the catalog from `tests/.corpus_cache/`, which the first run of `hatch test` fills. Pass `--catalog` or `--catalog-dir` to use another copy.
 - Timing is not a CI test: four Pythons under xdist make it flaky. A pull request reports before and after numbers instead, with the GC enabled and disabled, and a change that claims a speedup states its numeric target first.

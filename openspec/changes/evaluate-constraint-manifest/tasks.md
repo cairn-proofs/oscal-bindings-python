@@ -102,7 +102,7 @@ in `./tmp/<name>.log` with `> ./tmp/<name>.log 2>&1; echo "EXIT: $?"`. Commit ea
   document, and on the large documents of the existing corpus fixtures. Resolve the open question of the design with the
   measured run time. Verify with `hatch test -- tests/test_constraints_oracle.py`, and record the run time in the commit
   message.
-- [ ] 6.2 Measure the evaluation with the real code on the NIST SP 800-53 rev5 catalog, with GC on and GC off, before
+- [x] 6.2 Measure the evaluation with the real code on the NIST SP 800-53 rev5 catalog, with GC on and GC off, before
   and after the change (use `scripts/bench_serialization.py` and `scripts/bench_memory.py` as the model for a
   measurement script, or extend one of them). Add the numbers to `PERFORMANCE.md`, and state no number elsewhere. If one
   evaluation takes more than 1 s on the catalog, stop and report to the user. Verify that `PERFORMANCE.md` holds the
