@@ -57,7 +57,7 @@ Content that the input writes out, and that no alias repeats, does not count
 against the two alias limits. No step of the parse recurses per nesting level,
 so the depth limit, not the interpreter's stack, rejects deep input. The limits
 do not bound the size of input without aliases. Its memory cost grows linearly
-with the input size, at a higher factor than the JSON path (see PERFORMANCE.md).
+with the input size, at a higher factor than the JSON path (see docs/PERFORMANCE.md).
 """
 
 from __future__ import annotations

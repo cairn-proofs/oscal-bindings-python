@@ -6,6 +6,7 @@ never touch the network or the real cache.
 
 from __future__ import annotations
 
+import hashlib
 import http.client
 import io
 import subprocess
@@ -28,9 +29,9 @@ pinned = load_script("pinned_archive")
 
 def test_script_and_test_support_share_one_pin_and_one_cache() -> None:
     assert spec_artifact.SPEC_ARTIFACT is pin.SPEC_ARTIFACT
-    assert pin.SPEC_ARTIFACT_VERSION == "0.11.0+oscal.1.2.3"
+    assert pin.SPEC_ARTIFACT_VERSION == "0.12.0+oscal.1.2.3"
     assert pin.SPEC_ARTIFACT_SHA256 == (
-        "a6daf77513360edb80389f087bc2589fe82486b0e8ef20f901119b404cd7a268"
+        "1121a8555f14edf57bf565aff01e0d8e172b6578ec15c57c9bc20d515fca4f38"
     )
     assert pin.CACHE_ROOT.resolve() == corpus.CACHE_ROOT.resolve()
     assert REPO_ROOT.resolve() / "tests" / ".corpus_cache" == pin.CACHE_ROOT
@@ -75,6 +76,19 @@ def test_ensure_spec_artifact_fetch_failure_raises(tmp_path: Path) -> None:
 def test_ensure_spec_artifact_hash_mismatch_raises(tmp_path: Path) -> None:
     with pytest.raises(pinned.CorpusError, match="sha256 mismatch"):
         pin.ensure_spec_artifact(cache_root=tmp_path, fetch=lambda _url: b"x")
+    assert not (tmp_path / pin.SPEC_ARTIFACT.cache_dir).exists()
+
+
+def test_pyb_001_03_a_download_that_differs_from_the_pin_is_rejected(
+    tmp_path: Path,
+) -> None:
+    """PYB-001, scenario 03: the build rejects the file and names both sha256 values."""
+    other = b"other bytes"
+    with pytest.raises(pinned.CorpusError) as info:
+        pin.ensure_spec_artifact(cache_root=tmp_path, fetch=lambda _url: other)
+    message = str(info.value)
+    assert pin.SPEC_ARTIFACT_SHA256 in message
+    assert hashlib.sha256(other).hexdigest() in message
     assert not (tmp_path / pin.SPEC_ARTIFACT.cache_dir).exists()
 
 

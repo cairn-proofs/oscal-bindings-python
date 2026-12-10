@@ -103,4 +103,4 @@ The operation sets no limit on the length of the import chain. A chain of distin
 Python recursion limit ends in `RecursionError`. A diamond of imports reads the shared profile once for each path,
 because the operation caches no read by URI.
 
-For the cost on the NIST SP 800-53 profiles, see [PERFORMANCE.md](../PERFORMANCE.md).
+For the cost on the NIST SP 800-53 profiles, see [PERFORMANCE.md](PERFORMANCE.md).

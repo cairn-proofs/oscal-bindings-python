@@ -13,7 +13,7 @@ Typed Python data bindings for [OSCAL](https://pages.nist.gov/OSCAL/) (Open Secu
 - **Every OSCAL document type.** Catalog, Profile, Component Definition, System Security Plan, Assessment Plan, Assessment Results, Plan of Action and Milestones, and Mapping Collection, each with a typed parser.
 - **Strict input.** A parse rejects unknown fields, Python field names in place of OSCAL names, and values that break an OSCAL pattern, and reports each failure with its location.
 - **Valid OSCAL output.** Every serialization path writes OSCAL key names and never writes `null`.
-- **Measured performance.** [PERFORMANCE.md](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/PERFORMANCE.md) has the parse, memory, and serialization costs.
+- **Measured performance.** [PERFORMANCE.md](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/PERFORMANCE.md) has the parse, memory, and serialization costs.
 - **One runtime dependency.** Only `pydantic`. JSON and YAML input as `str`, `bytes`, or a file path, with YAML as an optional extra.
 - **Consistent interoperability.** The bindings implement the [language-neutral OSCAL bindings spec](https://github.com/cairn-proofs/oscal-bindings-specs) and the tests pass its full conformance corpus.
 
@@ -131,7 +131,7 @@ oscal-bindings is the typed data-binding layer for one OSCAL release: Pydantic m
 - [Profile resolution](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/profile-resolution.md): `resolve_profile`, its result, and its errors
 - [Errors](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/errors.md): error entries and categories
 - [Resource limits](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/limits.md): every parse limit, and garbage-collection tuning
-- [Performance](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/PERFORMANCE.md): measured parse, memory, and serialization costs
+- [Performance](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/PERFORMANCE.md): measured parse, memory, and serialization costs
 - API reference: the docstrings; `hatch run docs` builds them into HTML
 
 ## Project information

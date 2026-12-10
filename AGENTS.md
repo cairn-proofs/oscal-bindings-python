@@ -28,7 +28,9 @@ spec. Do not cite a requirement that the contract store implements.
    the next release. `git -C <clone> describe --tags` shows the checkout. Do not use the reference for a build, a test
    or a check.
 2. For builds, conformance runs and checks, use only the release archive that this binding pins by its sha256
-   [VER-005]. Do not read the `main` branch of the contract store.
+   [VER-005]. Do not read the `main` branch of the contract store. The archive file can be at any path, in this
+   repository or outside it. `OSCAL_SPECS_ARCHIVE` names the file for the pre-commit hook, and `--archive` names it for
+   the install script.
 3. Do not copy a contract file of the contract store into this binding and edit it. The schemas, the manifest and the
    corpus come from the pinned archive without change.
 
@@ -41,8 +43,9 @@ spec. Do not cite a requirement that the contract store implements.
 3. The traceability record, `openspec/traceability.json` by default, holds one entry for each public operation
    [SRF-003]. Each contract identifier in it is in the requirement index of the pinned archive [SRF-004].
 4. The record also holds `pin`, a status for each requirement in the index [SRF-016], the `badge` text [SRF-017], and
-   optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding. The
-   workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
+   optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding.
+   `pin.archive` is the URL of the release asset that holds the pinned archive [SRF-021], and `pin.sha256` fixes the
+   content. The workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
 6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. It then keeps the files
    of its copy with no change, and gives the `language` and the `path` of the copy in the member `evaluator` of the
@@ -58,19 +61,22 @@ spec. Do not cite a requirement that the contract store implements.
    cannot meet. Do not work around the contract in this binding.
 3. A binding-local operation that another binding also needs goes to the contract store issue tracker for promotion.
    When a pinned release defines it, follow [SRF-005].
-4. A pin move edits `archive` and `sha256` in `pin`. Then it runs `templates/binding/bin/install.sh` of the new spec
-   artifact, with no `--archive` and no `--sha256`, and with the same `--record` and `--hooks-dir` as the first
-   install. The script updates `openspec/config.yaml`, this file above this section, and the pre-commit hook. Then the
-   pin move gives a status to each new requirement, applies the requirements of the new release, and runs the script
-   again to refresh `badge`. Then check out the tag of the new release in the registered contract store clone.
+4. A pin move edits `sha256` in `pin`. Then it runs `templates/binding/bin/install.sh` of the new spec artifact, with
+   `--archive <new file>` or with `OSCAL_SPECS_ARCHIVE` set to the new file, with no `--sha256`, and with the same
+   `--record` and `--hooks-dir` as the first install. The script writes the new `pin.archive` URL, and updates
+   `openspec/config.yaml`, this file above this section, and the pre-commit hook. Then the pin move gives a status to
+   each new requirement, applies the requirements of the new release, and runs the script again to refresh `badge`. Then check out the tag of the new release in the registered
+   contract store clone.
 
 ## Checks before each commit
 
-The pre-commit hook reads the pin from the staged record, and verifies the pinned archive by its sha256. Then it runs
-the binding checker of that archive and `openspec validate --all --strict` on the staged files. The binding checker
-applies the identifier rules of the contract store to the specs of this binding, and checks the traceability record: its
-contract identifiers, its statuses, its corpus result and its badge. Each failure starts with the name of its rule. Fix
-the cause. Run the checker with `--write` to refresh `badge`. Do not skip the hook with `--no-verify`.
+The pre-commit hook reads `pin.sha256` from the staged record, and verifies the archive file that `OSCAL_SPECS_ARCHIVE`
+names by that hash. The hook fails when the variable is not set or names no file. Its message holds the `pin.archive`
+URL. Then it runs the binding checker of that archive and `openspec validate --all --strict` on the staged files. The
+binding checker applies the identifier rules of the contract store to the specs of this binding, and checks the
+traceability record: its contract identifiers, its statuses, its corpus result and its badge. Each failure starts with
+the name of its rule. Fix the cause. Run the checker with `--write` to refresh `badge`. Do not skip the hook with
+`--no-verify`.
 
 ## Binding notes
 
@@ -144,6 +150,7 @@ scripts/               # Not a package: scripts import siblings by plain name
   spec_artifact.py     # Pin (version + sha256) of the spec artifact; shared by generate + tests.
                        # The artifact supplies the OSCAL schema, names.json, and the corpus
   pinned_archive.py    # Locked, sha256-checked fetch + safe extraction of a pinned .tar.gz
+  fetch_archive.py     # `mise run archive`: writes the pinned archive file (sha256-checked) that the pre-commit hook reads
   manifest.py          # Validates names.json of the pinned artifact (jsonschema-rs + rules)
   build_docs.py        # hatch run docs: pdoc with corrections for the generated models, plus an output check
                        # (template in docs/pdoc-templates/)
@@ -156,10 +163,10 @@ tests/                 # One test module per source module + import smoke test
   support/scripts.py   # load_script(): how tests import modules from scripts/
 docs/                  # User guide pages; README.md keeps only the pitch, install, quick start, and links.
                        # docs/limits.md is the documented-limit table that tests tie to the constants
-vendor/                # The pinned spec artifact archive (.tar.gz); its sha256 is `pin.sha256` of the record
-                       # and must equal SPEC_ARTIFACT_SHA256 (tests/test_binding_record.py)
+                       # docs/PERFORMANCE.md holds every performance number (time, GC, memory, YAML, serialization). Other docs point here; they state none
+mise.toml             # Sets OSCAL_SPECS_ARCHIVE, the archive file of the pre-commit hook (tests/.corpus_cache/oscal-bindings-specs.tar.gz,
+                       # git-ignored), and the task `archive` that writes it (scripts/fetch_archive.py)
 .githooks/pre-commit   # Binding checker + openspec validate; on after `git config core.hooksPath .githooks`
-PERFORMANCE.md        # Every performance number (time, GC, memory, YAML, serialization). Other docs point here; they state none
 requirements.txt       # Lockfile for the default env (hatch-pip-compile output)
 requirements/          # Lockfiles for hatch-test (per Python) and hatch-build
 ```
@@ -185,19 +192,19 @@ Neither `v1/__init__.py` nor the top-level `__init__.py` defines symbols — bot
 
 Names come from the store's naming manifest. The binding holds no naming rule for a manifest type. `hatch run generate` runs four steps:
 
-1. **Hoist.** `python scripts/hoist_names.py` fetches the spec artifact pinned in `scripts/spec_artifact.py` (`0.11.0+oscal.1.2.3`, sha256-checked, cached in `tests/.corpus_cache/`), validates its `names.json` with `scripts/manifest.py` (format version first, then manifest JSON Schema via `jsonschema-rs`, release, artifact-schema sha256, unique names, resolvable pointers), reads the complete OSCAL schema of the same artifact one time (the manifest check hashes the bytes that the hoist parses), and writes `build/codegen/oscal_complete_schema.json` (git-ignored). In that copy each manifest site is `definitions/<CanonicalName>` with a `$ref` at the site, and the four hand-written datatypes (`URIDatatype`, `URIReferenceDatatype`, `EmailAddressDatatype`, `DateTimeWithTimezoneDatatype`) are `{"type": "string", "customTypePath": ...}`. A merge with different bodies, or a closed-enum value that its base datatype rejects, fails the run.
+1. **Hoist.** `python scripts/hoist_names.py` fetches the spec artifact pinned in `scripts/spec_artifact.py` (`0.12.0+oscal.1.2.3`, sha256-checked, cached in `tests/.corpus_cache/`), validates its `names.json` with `scripts/manifest.py` (format version first, then manifest JSON Schema via `jsonschema-rs`, release, artifact-schema sha256, unique names, resolvable pointers), reads the complete OSCAL schema of the same artifact one time (the manifest check hashes the bytes that the hoist parses), and writes `build/codegen/oscal_complete_schema.json` (git-ignored). In that copy each manifest site is `definitions/<CanonicalName>` with a `$ref` at the site, and the four hand-written datatypes (`URIDatatype`, `URIReferenceDatatype`, `EmailAddressDatatype`, `DateTimeWithTimezoneDatatype`) are `{"type": "string", "customTypePath": ...}`. A merge with different bodies, or a closed-enum value that its base datatype rejects, fails the run.
 2. **Codegen.** `datamodel-codegen --input ./build/codegen/oscal_complete_schema.json --output ./build/codegen/models.py --base-class oscal_bindings.v1._base.OscalBaseModel --collapse-root-models ... --formatters black isort` (see DEVELOPING "Names reach codegen through the hoisted schema" for the flag choices). Each `object`, `document`, and `enum` class takes its name from its definition key. `--base-class` makes all 185 object models subclass `OscalBaseModel`; the two `RootModel`s (`OscalDocument`, `MappingCollectionMappings`) don't.
 3. **Post-process.** `python scripts/postprocess_models.py --models ./build/codegen/models.py --output src/oscal_bindings/v1/models.py`. Phase 1 collapses scalar `RootModel`s to `Annotated` aliases, then places each `pattern=` by the base type of its `Annotated` (`place_patterns`): a `str` pattern stays, translated from ECMA-262 to the Rust `regex` dialect by `scripts/regex_translation.py` (PRS-007); a number pattern goes; a pattern on any other base fails the step. Then it adds the 13 union `TypeAlias`es (`CatalogGroup`, plain unions, so `isinstance` works) and writes each field that uses one as `Annotated[<alias>, Field(union_mode='left_to_right')]` (the variant properties are exclusive, so this picks the same variant as smart mode, faster, #43), the `MappingCollectionMappings` root model, and the `OscalDocument` root model. It adds `exclude_if=omit_none` to each field of an `OscalBaseModel` subclass (`add_exclude_if`), so pydantic-core drops a `None` on every serialization path, also in a required field. It discriminates `OscalDocument.root` on the root key of the input: each member is `Tag`-ged with its class name, the root key of each member is the manifest `body-field`, and `root_key_discriminator` (`v1/_base.py`) selects the one member to validate (an input with no known root key is one `oscal_document_type` error). It names each scalar alias from its definition key without the `oscal-complete-oscal-<module>:` prefix. Three guards compare the result with the manifest and the artifact schema and report every offender: each manifest name is defined once in the form of its kind, each other name is a scalar alias named for a scalar definition of the schema, no name is defined twice, and no manifest name or scalar alias is bound by a module-level import. The manifest must record the sha256 of the `--schema` bytes. The completed module goes to `--output` through a temp file + `os.replace`; on a failure nothing is written to `--output`, so a failed `generate` leaves the committed `models.py` untouched. `generate` passes no `--schema`: an omitted `--schema` resolves at call time to `artifact_paths(ensure_spec_artifact()).schema`, and an explicit one (a candidate schema, or a small test schema) must still match `schema.sha256` of the manifest. `--models` falls back to its own default, `--output` defaults to `--models`; a missing path is a non-zero exit.
 4. **Ship the constraint manifest.** `python scripts/ship_constraints.py` copies `manifest/<release>/constraints.json` of the pinned artifact (`artifact_paths(...).constraints`), byte for byte, to `src/oscal_bindings/v1/constraints.json` through a temp file + `os.replace`; on a failure the committed file is untouched. The package reads it with `importlib.resources`, so a wheel needs no spec artifact and no network. A test compares its bytes with the pinned file.
 
 See `.agents/summary/workflows.md` for the flow diagram.
 
-**The pin is the only selector of the schema.** The repo holds no copy of the OSCAL schema. `SPEC_ARTIFACT_VERSION` and `SPEC_ARTIFACT_SHA256` in `scripts/spec_artifact.py` select the artifact, and the `+oscal.<release>` build metadata of the version selects the release (`OSCAL_RELEASE`). The hoist, the manifest check, the post-processor, and the tests all read `artifact_paths(ensure_spec_artifact()).schema`, resolved at call time and never at import. The hand-written `__oscal_schema_version__` is the one other copy of the release; tests assert that it equals `OSCAL_RELEASE` and that `OSCAL_RELEASE` equals the release in the schema `$id`. The record `openspec/traceability.json` holds the same sha256 in `pin.sha256`, for the archive in `vendor/`, and `tests/test_binding_record.py` compares the two. To move the pin, follow DEVELOPING.md "Moving the pin to a new spec artifact".
+**The pin is the only selector of the schema.** The repo holds no copy of the OSCAL schema. `SPEC_ARTIFACT_VERSION` and `SPEC_ARTIFACT_SHA256` in `scripts/spec_artifact.py` select the artifact, and the `+oscal.<release>` build metadata of the version selects the release (`OSCAL_RELEASE`). The hoist, the manifest check, the post-processor, and the tests all read `artifact_paths(ensure_spec_artifact()).schema`, resolved at call time and never at import. The hand-written `__oscal_schema_version__` is the one other copy of the release; tests assert that it equals `OSCAL_RELEASE` and that `OSCAL_RELEASE` equals the release in the schema `$id`. The record `openspec/traceability.json` holds the same sha256 in `pin.sha256` and the URL of the pin in `pin.archive`, and `tests/test_binding_record.py` compares both with the pin. To move the pin, follow DEVELOPING.md "Moving the pin to a new spec artifact".
 
 <!-- meta: patterns-gotchas -->
 ## Repo-Specific Patterns & Gotchas
 
-- **Entries hold `location`, not `loc`; a duplicate JSON key is a parse error.** Each parse error entry and each `validate_element` failure has `location`, the Normalized Path of the failing node (no wrapper class, no union label; a missing or unknown member is located at its object). The Pydantic `loc` and `url` are gone (#101, breaking). `parse_oscal` and `validate_oscal` also run a `json.loads` scan that rejects an object with a repeated key; see DEVELOPING.md and [PERFORMANCE.md](PERFORMANCE.md#duplicate-key-check).
+- **Entries hold `location`, not `loc`; a duplicate JSON key is a parse error.** Each parse error entry and each `validate_element` failure has `location`, the Normalized Path of the failing node (no wrapper class, no union label; a missing or unknown member is located at its object). The Pydantic `loc` and `url` are gone (#101, breaking). `parse_oscal` and `validate_oscal` also run a `json.loads` scan that rejects an object with a repeated key; see DEVELOPING.md and [PERFORMANCE.md](docs/PERFORMANCE.md#duplicate-key-check).
 - **Parsers accept `str | bytes`.** Passing `bytes` (from HTTP/S3/file) skips a UTF-8 decode; `parse_oscal_file` reads bytes deliberately. Invalid UTF-8 surfaces as `OscalParseError`, not `UnicodeDecodeError`.
 - **A file-path parse finds the error category from the read itself.** `_read_oscal_file` (`v1/parser.py`) makes no `Path.exists()` call: `read_bytes` raises, and `ENOENT`, `ENOTDIR`, or a `ValueError` (a NUL byte) gives `FileNotFoundError`; each other `OSError` gives `OscalReadError(OSError)`, which is not a parse error and not a not-found error (ERR-012). `exists()` hides the `errno` and changes its answer with the Python version. `parse_oscal_file`, `parse_oscal_yaml_file`, and `OscalDoc.from_file` all share this path.
 - **Typed parsers return the wrapper, not the body.** `parse_catalog()` returns `CatalogDocument` (access `.catalog.metadata...`). It `hasattr`-checks `doc.root` and raises `OscalDocumentTypeMismatchError("Document is not a Catalog")` (a subclass of `OscalParseError`) on mismatch.
@@ -248,7 +255,7 @@ A detailed knowledge base lives in `.agents/summary/`. Start with `index.md`, wh
 
 ## Performance numbers
 
-All performance numbers live in [PERFORMANCE.md](PERFORMANCE.md) and nowhere else: a README, `docs/`, DEVELOPING.md, AGENTS.md, or `.agents/summary/` page links there instead of stating a time, a memory figure, or a speedup. A change that moves a number updates PERFORMANCE.md in the same pull request and reports before and after numbers (GC on and off) in the PR. `scripts/bench_serialization.py` and `scripts/bench_memory.py` produce them.
+All performance numbers live in [PERFORMANCE.md](docs/PERFORMANCE.md) and nowhere else: a README, another `docs/` page, DEVELOPING.md, AGENTS.md, or `.agents/summary/` page links there instead of stating a time, a memory figure, or a speedup. A change that moves a number updates PERFORMANCE.md in the same pull request and reports before and after numbers (GC on and off) in the PR. `scripts/bench_serialization.py` and `scripts/bench_memory.py` produce them.
 
 ## Custom Instructions
 <!-- This section is for human and agent-maintained operational knowledge.

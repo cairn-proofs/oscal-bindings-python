@@ -37,7 +37,7 @@ prefixes:
     next: 7
   PYB:
     capability: binding-conformance-record
-    next: 5
+    next: 6
   RCS:
     capability: remote-constraint-operation-surface
     next: 6
