@@ -37,7 +37,6 @@ from support.corpus_resolver import (
     yaml_mismatch,
 )
 from support.expected_failures import (
-    REMOTE_CONSTRAINTS_ISSUE,
     expected_failures,
 )
 from support.spec_artifact import corpus_root
@@ -328,10 +327,7 @@ def test_each_rule_selects_a_case_by_its_operation() -> None:
         {"id": "y", "operation": "resolve-import", "yaml": False},
         {"id": "t", "operation": "resolve-import", "yaml": True},
     ]
-    assert expected_failures(cases) == {
-        "r": REMOTE_CONSTRAINTS_ISSUE,
-        "r2": REMOTE_CONSTRAINTS_ISSUE,
-    }
+    assert expected_failures(cases) == {}
 
 
 # --- The adapters with fake operations ---------------------------------------

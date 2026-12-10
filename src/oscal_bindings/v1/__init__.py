@@ -109,6 +109,7 @@ from .reference_resolution import (
     resolve_import,
     resolve_link,
 )
+from .remote_constraints import check_remote_constraints
 
 #: The full OSCAL release that the models in this package were generated from:
 #: the release of the pinned spec artifact. Matches the release element of the
@@ -147,6 +148,7 @@ __all__ = [
     "PlanOfActionAndMilestonesDocument",
     "ProfileDocument",
     "SystemSecurityPlanDocument",
+    "check_remote_constraints",
     "get_supported_element_types",
     "make_hash",
     "make_resource",

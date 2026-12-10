@@ -10,6 +10,7 @@ The [README](../README.md) has the quick start. These pages hold the details.
 | [Datetimes](datetimes.md) | `OscalDateTime` and fraction digits |
 | [YAML](yaml.md) | The YAML functions, scalar typing, YAML limits |
 | [Profile resolution](profile-resolution.md) | `resolve_profile`, the `Catalog` result, the `uuid`, and the errors |
+| [Remote constraint checks](remote-constraints.md) | `check_remote_constraints`, strict mode, and remote indexes |
 | [Errors](errors.md) | `OscalParseError` entries and the error categories |
 | [Resource limits](limits.md) | Every parse limit, and garbage-collection tuning |
 

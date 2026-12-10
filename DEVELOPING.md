@@ -360,10 +360,11 @@ Expected conformance failures belong to this binding, not the spec store. `tests
 rules that read the fields of the corpus cases, each with its issue URL. `test_conformance.py` runs each case that a
 rule selects as a strict xfail, in `test_case` or in `test_case_detail`, and ignores any `known-defects` field in the
 corpus. A rule selects a case by its operation or by `expected-constraints`. A case of an operation that the binding
-does not offer yet (`check-remote-constraints`) fails with `OperationNotOffered`, an `AssertionError`, so its strict
-xfail accepts it. `test_case_detail` has no item for it, or for the four operations of reference resolution and profile
-resolution (`resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`). The runner skips a case
-whose `yaml` field does not match the binding. When a fix makes a selected case pass, the run fails until you delete the rule, not a case entry. A literal case id that isn't
+does not offer fails with `OperationNotOffered`, an `AssertionError`, so its strict xfail accepts it. `test_case_detail`
+has no item for the five operations of reference resolution, profile resolution, and remote constraints
+(`resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`, `check-remote-constraints`). The binding
+currently has no rule, so every case runs. The runner skips a case whose `yaml` field does not match the binding. When a
+fix makes a selected case pass, the run fails until you delete the rule, not a case entry. A literal case id that isn't
 in the pinned corpus also fails the run. Set `OSCAL_CORPUS_RESULTS=<file>` to write the `failed` and `expected` case ids
 of the run, the input of the store checker (`--results`). Only the controller process of pytest-xdist writes the file.
 

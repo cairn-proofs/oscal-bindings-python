@@ -107,6 +107,18 @@ class KeyField(NamedTuple):
     prefix: str | None
 
 
+class Remote(NamedTuple):
+    """The queries of an `index` entry that reads another document (CNS-027).
+
+    `links` selects the document links of the entry. `targets` selects the
+    target nodes of a resolved target, on an array that holds only the value of
+    its root key.
+    """
+
+    links: tuple[ArrayQuery, ...]
+    targets: tuple[ArrayQuery, ...]
+
+
 class Entry(NamedTuple):
     """One compiled manifest entry. `position` is its index in the manifest."""
 
@@ -125,6 +137,7 @@ class Entry(NamedTuple):
     key_fields: tuple[KeyField, ...]
     index_name: str | None
     partial: bool
+    remote: Remote | None
     test: ArrayQuery | None
 
 
@@ -173,6 +186,26 @@ def compile_manifest(raw: dict[str, Any]) -> Manifest:
 
         context = item["context"]
         test = item.get("test")
+        partial = bool(item.get("partial", False))
+        remote_value = item.get("remote")
+        if item["kind"] != "index":
+            if remote_value is not None:
+                msg = f"constraint {label}: remote is only valid on an index entry"
+                raise ManifestError(msg)
+        elif partial != (remote_value is not None):
+            if partial:
+                msg = f"constraint {label}: a partial index entry has no remote"
+            else:
+                msg = f"constraint {label}: an index entry with remote is not partial"
+            raise ManifestError(msg)
+        remote = (
+            Remote(
+                tuple(array(q) for q in remote_value["link"]),
+                tuple(array(q) for q in remote_value["target"]),
+            )
+            if remote_value is not None
+            else None
+        )
         entries.append(
             Entry(
                 position=position,
@@ -197,7 +230,8 @@ def compile_manifest(raw: dict[str, Any]) -> Manifest:
                     for field in item.get("key-fields", ())
                 ),
                 index_name=item.get("index-name"),
-                partial=bool(item.get("partial", False)),
+                partial=partial,
+                remote=remote,
                 test=array(test) if test is not None else None,
             )
         )
@@ -229,6 +263,9 @@ def _segment_holders(entries: list[Entry]) -> Iterator[tuple[Segment, ...]]:
         queries = list(entry.targets)
         for field in entry.key_fields:
             queries.extend(field.targets)
+        if entry.remote is not None:
+            queries.extend(entry.remote.links)
+            queries.extend(entry.remote.targets)
         if entry.test is not None:
             queries.append(entry.test)
         for query in queries:
@@ -704,10 +741,17 @@ class _Index:
 class _Run:
     """The evaluation of the manifest on one input."""
 
-    def __init__(self, root: Any, element_type: str | None, manifest: Manifest) -> None:
+    def __init__(
+        self,
+        root: Any,
+        element_type: str | None,
+        manifest: Manifest,
+        include_unreportable: bool = False,
+    ) -> None:
         self.tree = _Tree(root, manifest.descendant_names)
         self.element_type = element_type
         self.manifest = manifest
+        self.include_unreportable = include_unreportable
         self.found: list[tuple[Entry, int]] = []
         self.seen: set[tuple[int, int, Any]] = set()
         self._roots: dict[RootQuery, list[int]] = {}
@@ -765,7 +809,7 @@ class _Run:
     def fail(self, entry: Entry, node: int, extra: Any = None) -> None:
         """Record a failure. An entry gives one for a location and a key (CNS-017)."""
         mark = (entry.position, node, extra)
-        if entry.reportable and mark not in self.seen:
+        if (entry.reportable or self.include_unreportable) and mark not in self.seen:
             self.seen.add(mark)
             self.found.append((entry, node))
 
@@ -954,15 +998,19 @@ class _Run:
 
 
 def _result(
-    run: _Run, prefix: tuple[str | int, ...] = (), skip: int = 0
+    run: _Run,
+    found: list[tuple[Entry, int]],
+    prefix: tuple[str | int, ...] = (),
+    skip: int = 0,
 ) -> list[Failure]:
     """Order the failures by location, then by entry, and give them as `Failure`.
 
-    The location of a failure is ``prefix`` followed by the location in the run
-    without its first ``skip`` segments.
+    ``found`` holds the ``(entry, node)`` pairs of one evaluation, in the order
+    that the evaluation recorded them. The location of a failure is ``prefix``
+    followed by the location in the run without its first ``skip`` segments.
     """
     ordered = sorted(
-        ((run.location(node), entry, node) for entry, node in run.run()),
+        ((run.location(node), entry, node) for entry, node in found),
         key=lambda item: (item[0], item[1].position),
     )
     values = run.tree.values
@@ -991,13 +1039,81 @@ def index_has_key_locations(
     }
 
 
+def _remote_links(
+    run: _Run, manifest: Manifest
+) -> dict[tuple[str | int, ...], list[Entry]]:
+    """Select the document links of each index entry with a remote part."""
+    links: dict[tuple[str | int, ...], list[Entry]] = {}
+    for entry in manifest.by_kind["index"]:
+        if entry.remote is None:
+            continue
+        for context in run.contexts(entry):
+            selected = [
+                run.tree.select_array(query, context) for query in entry.remote.links
+            ]
+            if len(selected) == 1:
+                nodes = selected[0]
+            else:
+                nodes = list(dict.fromkeys(itertools.chain.from_iterable(selected)))
+            for node in nodes:
+                entries = links.setdefault(run.location(node), [])
+                if all(known.position != entry.position for known in entries):
+                    entries.append(entry)
+    return links
+
+
+def check_document_remote(
+    document: Any,
+    load: Callable[[tuple[str | int, ...]], Any],
+    unresolved: tuple[type[Exception], ...],
+    manifest: Manifest | None = None,
+) -> list[Failure]:
+    """Evaluate the `index-has-key` entries that read another document.
+
+    ``load`` takes the location of one document link and returns the value of
+    the root key of its resolved target, or raises. When it raises one of the
+    exception types in ``unresolved``, the index that the link completes stays
+    incomplete and gives no failure (CNS-030). Each other exception propagates.
+    With ``unresolved`` empty, the exception of the first link in location order
+    propagates. The remote target nodes add keys only: they give no failure of
+    their own (CNS-029).
+
+    ``document`` is a decoded OSCAL document, and ``manifest`` is the shipped
+    manifest unless a test gives another one.
+    """
+    manifest = manifest or load_manifest()
+    run = _Run(document, None, manifest, include_unreportable=True)
+    links = _remote_links(run, manifest)
+    incomplete: set[str] = set()
+    for location in sorted(links):
+        entries = links[location]
+        try:
+            body = load(location)
+        except unresolved:
+            incomplete.update(str(entry.index_name) for entry in entries)
+            continue
+        sub = _Run([body], None, manifest)
+        for entry in entries:
+            index = run.index(str(entry.index_name))
+            for query in entry.remote.targets if entry.remote else ():
+                for node in sub.tree.select_array(query, 1):
+                    for key in sub.keys(entry, node):
+                        index.keys.add(key)
+    for entry in manifest.by_kind["index-has-key"]:
+        name = str(entry.index_name)
+        if name in manifest.partial_names and name not in incomplete:
+            run.has_key(entry)
+    return _result(run, run.found)
+
+
 def check_document(document: Any, manifest: Manifest | None = None) -> list[Failure]:
     """Evaluate the manifest on a decoded OSCAL document (CNS-017).
 
     Each location starts after the root `$`, for example `("catalog", "metadata")`.
     ``manifest`` is the shipped manifest unless a test gives another one.
     """
-    return _result(_Run(document, None, manifest or load_manifest()))
+    run = _Run(document, None, manifest or load_manifest())
+    return _result(run, run.run())
 
 
 def check_element(
@@ -1016,12 +1132,12 @@ def check_element(
     if element_type not in manifest.element_types:
         return []
     if not isinstance(element, list):
-        return _result(_Run([element], element_type, manifest))
+        run = _Run([element], element_type, manifest)
+        return _result(run, run.run())
     failures: list[Failure] = []
     for k, item in enumerate(element):
-        failures.extend(
-            _result(_Run([item], element_type, manifest), prefix=(0, k), skip=1)
-        )
+        run = _Run([item], element_type, manifest)
+        failures.extend(_result(run, run.run(), prefix=(0, k), skip=1))
     return failures
 
 
