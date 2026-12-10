@@ -38,6 +38,9 @@ prefixes:
   PYB:
     capability: binding-conformance-record
     next: 5
+  RCS:
+    capability: remote-constraint-operation-surface
+    next: 6
   RSL:
     capability: reference-operation-surface
     next: 5
