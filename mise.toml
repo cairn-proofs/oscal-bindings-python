@@ -10,3 +10,13 @@ uv = "0.12.15"
 # also re-locks requirements/requirements-hatch-test.*.txt (see DEVELOPING.md).
 "pypi:hatch" = { version = "1.18.1", with = ["hatch-pip-compile==1.11.8"] }
 "npm:@fission-ai/openspec" = "2.0"
+
+# The pre-commit hook reads the pinned spec artifact archive from this file. It has no
+# default path. `mise run archive` writes the file. The name holds no version, so a pin
+# move does not edit this line. The path is git-ignored (tests/.corpus_cache/).
+[env]
+OSCAL_SPECS_ARCHIVE = "{{config_root}}/tests/.corpus_cache/oscal-bindings-specs.tar.gz"
+
+[tasks.archive]
+description = "Download the pinned spec artifact archive to the file of OSCAL_SPECS_ARCHIVE"
+run = "hatch run fetch-archive"

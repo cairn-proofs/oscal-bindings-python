@@ -14,4 +14,4 @@ The [README](../README.md) has the quick start. These pages hold the details.
 | [Errors](errors.md) | `OscalParseError` entries and the error categories |
 | [Resource limits](limits.md) | Every parse limit, and garbage-collection tuning |
 
-The API reference is the docstrings: `hatch run docs` builds it into `build/api-docs`. Performance numbers are in [PERFORMANCE.md](../PERFORMANCE.md). To work on the library, see [DEVELOPING.md](../DEVELOPING.md).
+The API reference is the docstrings: `hatch run docs` builds it into `build/api-docs`. Performance numbers are in [PERFORMANCE.md](PERFORMANCE.md). To work on the library, see [DEVELOPING.md](../DEVELOPING.md).

@@ -1,14 +1,15 @@
-"""Tests for the record, the vendored archive, the hook and the sticker (#103).
+"""Tests for the record, the archive file, the hook and the sticker (#103, #128).
 
 They test the rules of ``openspec/specs/binding-conformance-record`` of the change
 ``adopt-binding-templates-checker``. The test names, not the ``spec`` marker, name its
 scenarios, because a new prefix enters the ledger only when the change is archived.
 
-1. The record, the vendored archive and the build pin hold one sha256 (PYB-001).
+1. The record and the build pin hold one URL and one sha256 (PYB-001).
 2. The pre-commit hook rejects an archive that differs from the pin (PYB-002).
 3. The corpus result of the record lists the expected failures of the rules (PYB-003).
 4. The README shows the sticker of the pinned archive (PYB-004).
-5. The binding checker of the pinned archive accepts the record.
+5. The git-ignored default path of the archive file (PYB-005).
+6. The binding checker of the pinned archive accepts the record.
 
 The tests of the hook and the checker need Node.js 22 or later. They skip when it is
 missing, and fail instead when the environment variable ``CI`` is set.
@@ -23,17 +24,21 @@ import re
 import shutil
 import stat
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
 from support.corpus_resolver import yaml_mismatch
 from support.expected_failures import expected_failures
+from support.scripts import load_script
 from support.spec_artifact import (
+    SPEC_ARTIFACT,
     SPEC_ARTIFACT_SHA256,
     corpus_root,
     ensure_spec_artifact,
 )
 
+fetch_archive = load_script("fetch_archive")
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RECORD_PATH = REPO_ROOT / "openspec" / "traceability.json"
 HOOK_PATH = REPO_ROOT / ".githooks" / "pre-commit"
@@ -62,10 +67,6 @@ def _record() -> dict:
     return json.loads(RECORD_PATH.read_text("utf-8"))
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def _require_node() -> str:
     """Return ``node``, or skip (fail when ``CI`` is set) without Node.js 22."""
     node = shutil.which("node")
@@ -83,12 +84,12 @@ def _require_node() -> str:
     pytest.skip(reason)
 
 
-def test_pyb_001_record_archive_and_build_pin_agree() -> None:
-    """PYB-001, scenarios 01 to 03: one sha256 in three places."""
+def test_pyb_001_record_and_build_pin_agree() -> None:
+    """PYB-001, scenarios 01, 02 and 04: the record and the build hold one pin."""
     pin = _record()["pin"]
-    archive = REPO_ROOT / pin["archive"]
-    assert archive.is_file(), f"pin.archive names no file: {pin['archive']}"
-    assert _sha256(archive) == pin["sha256"], "the archive differs from pin.sha256"
+    assert pin["archive"] == SPEC_ARTIFACT.url, (
+        "pin.archive differs from the URL of SPEC_ARTIFACT in scripts/spec_artifact.py"
+    )
     assert pin["sha256"] == SPEC_ARTIFACT_SHA256, (
         "pin.sha256 differs from SPEC_ARTIFACT_SHA256 of scripts/spec_artifact.py"
     )
@@ -120,25 +121,23 @@ def test_pyb_004_01_readme_badge_row_starts_with_the_sticker() -> None:
     assert not any("spec-pin.json" in image for _, image in badges)
 
 
-def test_pyb_002_01_hook_rejects_an_archive_that_differs_from_the_pin(
-    tmp_path: Path,
-) -> None:
-    """PYB-002, scenario 01: the hook exits non-zero and runs no other check."""
+def _run_hook(
+    tmp_path: Path, archive: Path | None
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """Run the pre-commit hook in a temporary repository whose record is staged.
+
+    ``archive`` is the value of ``OSCAL_SPECS_ARCHIVE``, or ``None`` to leave the
+    variable out of the environment. A stub ``openspec`` records each call in the
+    returned file, so a test shows that the hook ran no other check.
+    """
     _require_node()
     repo = tmp_path / "repo"
-    (repo / "vendor").mkdir(parents=True)
-    pinned = _record()["pin"]["sha256"]
-    # A changed copy of the archive: the pinned bytes and one more byte.
-    changed = (REPO_ROOT / _record()["pin"]["archive"]).read_bytes() + b"\0"
-    (repo / "vendor" / "a.tar.gz").write_bytes(changed)
-    computed = hashlib.sha256(changed).hexdigest()
     record_dir = repo / "openspec"
-    record_dir.mkdir()
+    record_dir.mkdir(parents=True)
+    pin = {"archive": SPEC_ARTIFACT.url, "sha256": _record()["pin"]["sha256"]}
     (record_dir / "traceability.json").write_text(
-        json.dumps({"pin": {"archive": "vendor/a.tar.gz", "sha256": pinned}}),
-        encoding="utf-8",
+        json.dumps({"pin": pin}), encoding="utf-8"
     )
-    # A stub `openspec` that records each call, so the test shows that none happens.
     stub_dir = tmp_path / "bin"
     stub_dir.mkdir()
     called = tmp_path / "openspec-called"
@@ -146,9 +145,13 @@ def test_pyb_002_01_hook_rejects_an_archive_that_differs_from_the_pin(
     stub.write_text(f"#!/bin/sh\ntouch '{called}'\n", encoding="utf-8")
     stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
     env = {
-        key: value for key, value in os.environ.items() if not key.startswith("GIT_")
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("GIT_") and key != "OSCAL_SPECS_ARCHIVE"
     }
     env["PATH"] = f"{stub_dir}{os.pathsep}{env['PATH']}"
+    if archive is not None:
+        env["OSCAL_SPECS_ARCHIVE"] = str(archive)
     git = shutil.which("git")
     assert git is not None
     subprocess.run([git, "init", "-q"], cwd=repo, env=env, check=True)  # noqa: S603
@@ -163,10 +166,39 @@ def test_pyb_002_01_hook_rejects_an_archive_that_differs_from_the_pin(
         text=True,
         check=False,
     )
+    return result, called
+
+
+def test_pyb_002_01_hook_rejects_an_archive_that_differs_from_the_pin(
+    tmp_path: Path,
+) -> None:
+    """PYB-002, scenario 01: the hook exits non-zero and runs no other check."""
+    changed = b"bytes that are not the pinned archive"
+    archive = tmp_path / "archive.tar.gz"
+    archive.write_bytes(changed)
+    result, called = _run_hook(tmp_path, archive)
     assert result.returncode != 0
-    assert computed in result.stderr
-    assert pinned in result.stderr
+    assert hashlib.sha256(changed).hexdigest() in result.stderr
+    assert _record()["pin"]["sha256"] in result.stderr
     assert not called.exists(), "the hook ran a check after the hash check failed"
+
+
+def test_pyb_002_03_hook_rejects_a_commit_when_the_variable_is_not_set(
+    tmp_path: Path,
+) -> None:
+    """PYB-002, scenario 03: the hook names the variable and runs no other check."""
+    result, called = _run_hook(tmp_path, None)
+    assert result.returncode != 0
+    assert "OSCAL_SPECS_ARCHIVE" in result.stderr
+    assert not called.exists(), "the hook ran a check without an archive file"
+
+
+def test_pyb_002_hook_rejects_a_variable_that_names_no_file(tmp_path: Path) -> None:
+    """PYB-002: a path with no file fails like an unset variable."""
+    result, called = _run_hook(tmp_path, tmp_path / "missing.tar.gz")
+    assert result.returncode != 0
+    assert "OSCAL_SPECS_ARCHIVE" in result.stderr
+    assert not called.exists()
 
 
 @pytest.mark.spec(
@@ -191,3 +223,23 @@ def test_the_pinned_checker_accepts_the_record() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_pyb_005_03_git_ignores_the_default_archive_path() -> None:
+    """PYB-005, scenario 03: the default path is in the repository and ignored."""
+    mise = tomllib.loads((REPO_ROOT / "mise.toml").read_text("utf-8"))
+    value = mise["env"]["OSCAL_SPECS_ARCHIVE"]
+    assert value.startswith("{{config_root}}/")
+    relative = value.removeprefix("{{config_root}}/")
+    assert not Path(relative).is_absolute()
+    assert ".." not in Path(relative).parts
+    git = shutil.which("git")
+    assert git is not None
+    result = subprocess.run(  # noqa: S603
+        [git, "check-ignore", "--quiet", relative],
+        cwd=REPO_ROOT,
+        check=False,
+    )
+    assert result.returncode == 0, f"git does not ignore {relative}"
+    # The task writes the file that the variable names.
+    assert REPO_ROOT / relative == fetch_archive.DEFAULT_DESTINATION

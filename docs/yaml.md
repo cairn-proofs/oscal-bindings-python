@@ -33,6 +33,6 @@ The YAML parser applies three documented limits on alias expansion and nesting d
 
 Content that the document writes out, and that no alias repeats, does not count against the two alias limits, so a large document without aliases parses. The SP 800-53 rev5 catalog has about 323,000 nodes and nests 21 levels.
 
-The limits do not bound the size of the input. Memory grows linearly with the input size, at a higher factor than the JSON path, and a node-dense input costs more on both paths. Cap the size of untrusted YAML input before you parse it. [PERFORMANCE.md](../PERFORMANCE.md#memory) has the measured memory.
+The limits do not bound the size of the input. Memory grows linearly with the input size, at a higher factor than the JSON path, and a node-dense input costs more on both paths. Cap the size of untrusted YAML input before you parse it. [PERFORMANCE.md](PERFORMANCE.md#memory) has the measured memory.
 
 One more documented limit applies only to input that holds U+0085, U+2028, or U+2029. The parser swaps each of these for an unused private-use character while it reads the text. An input that also holds or names all of the about 137,000 private-use characters, which takes at least 520 KB built for that purpose, leaves none unused and is a parse error.

@@ -33,11 +33,11 @@ To parse or serialize untrusted or deeply nested documents in a thread, set the 
 
 ## Performance
 
-The performance numbers (parse time, garbage collection, memory, YAML cost, serialization) are in [PERFORMANCE.md](../PERFORMANCE.md).
+The performance numbers (parse time, garbage collection, memory, YAML cost, serialization) are in [PERFORMANCE.md](PERFORMANCE.md).
 
 A parse creates many objects that Python's cyclic garbage collector tracks, and each collection also scans the objects that the process already holds. So the GC time of a parse increases with the documents that your application keeps. The library does not change the GC settings, because they apply to the full process and to all of its threads. Your application can change them:
 
 1. After it loads documents that it keeps for a long time, call `gc.freeze()`. The collector then does not scan those objects again.
 2. For a batch job that parses many documents, raise the first GC threshold, for example `gc.set_threshold(50_000)`. A higher threshold uses more memory between collections.
 
-`scripts/bench_serialization.py` and `scripts/bench_memory.py` measure time and memory. [PERFORMANCE.md](../PERFORMANCE.md#how-to-measure) says how to run them.
+`scripts/bench_serialization.py` and `scripts/bench_memory.py` measure time and memory. [PERFORMANCE.md](PERFORMANCE.md#how-to-measure) says how to run them.

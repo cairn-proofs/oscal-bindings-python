@@ -42,7 +42,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 #: this binding, and each file under ``openspec/changes/*/specs/`` is a delta
 #: of an active change: neither is a citation of the pinned artifact.
 _TEXT_ROOTS = ("src", "scripts", "tests", ".agents", "openspec", "docs")
-_TEXT_FILES = ("README.md", "DEVELOPING.md", "AGENTS.md", "PERFORMANCE.md")
+_TEXT_FILES = ("README.md", "DEVELOPING.md", "AGENTS.md")
 _TEXT_SUFFIXES = {".py", ".md", ".json", ".toml", ".yml", ".yaml"}
 _SKIP_PARTS = {".corpus_cache", "__pycache__", "archive"}
 _SKIP_FILES = {"test_spec_coverage.py"}

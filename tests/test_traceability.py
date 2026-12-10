@@ -54,14 +54,25 @@ def _public_operations() -> set[str]:
     return ops
 
 
+@pytest.mark.spec("SRF-021.01")
 def test_record_conforms_to_store_schema() -> None:
-    """The record validates against the JSON Schema of the store."""
-    schema = json.loads(
-        (_artifact_openspec() / "traceability.schema.json").read_text("utf-8")
-    )
-    validator = jsonschema_rs.validator_for(schema)
-    errors = list(validator.iter_errors(_load_record()))
+    """The record validates against the JSON Schema of the store.
+
+    SRF-021.01: `pin.archive` of the record is an `https` URL.
+    """
+    assert _load_record()["pin"]["archive"].startswith("https://")
+    errors = list(_store_validator().iter_errors(_load_record()))
     assert not errors, [str(e) for e in errors]
+
+
+@pytest.mark.spec("SRF-021.02")
+def test_record_with_a_file_path_as_the_archive_does_not_conform() -> None:
+    """SRF-021.02: a record whose `pin.archive` is a file path is invalid."""
+    record = _load_record()
+    record["pin"]["archive"] = "vendor/specs.tar.gz"
+    errors = list(_store_validator().iter_errors(record))
+    assert errors, "the schema accepted a file path in pin.archive"
+    assert any("archive" in str(e) for e in errors)
 
 
 def _missing_entries(record: dict) -> list[str]:
@@ -189,7 +200,9 @@ def test_detects_a_requirement_that_the_contract_store_implements() -> None:
 _SHELL: dict = {
     "format": 2,
     "pin": {
-        "archive": "oscal-bindings-specs-0.0.0+oscal.1.2.3.tar.gz",
+        "archive": (
+            "https://example.com/oscal-bindings-specs-0.0.0%2Boscal.1.2.3.tar.gz"
+        ),
         "sha256": "0" * 64,
     },
     "operations": [],

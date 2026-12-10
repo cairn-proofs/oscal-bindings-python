@@ -4,9 +4,11 @@
 # It verifies the pinned spec artifact by its sha256, extracts it to a temporary directory, and runs the binding
 # checker of that artifact and `openspec validate --all --strict` on the staged files. It stops at the first failure.
 #
-# It reads the pin, `pin.archive` and `pin.sha256`, from the staged traceability record. A path that is not absolute is
-# relative to the root of the repository. To move the pin, edit `pin` in the record, and run the install script from the
-# new archive.
+# The archive file can be at any path. The environment variable OSCAL_SPECS_ARCHIVE names it, and the hook has no
+# default path. The hook fails when the variable is not set or names no file. The failure message holds the URL in
+# `pin.archive` of the staged traceability record, and that URL is the release asset that holds the archive. The hook
+# does not download the archive. It reads `pin.sha256` from the same record. To move the pin, edit `pin.sha256` in the
+# record, and run the install script with the new archive file.
 RECORD="${OSCAL_SPECS_RECORD:-openspec/traceability.json}"  # the traceability record of the binding
 
 set -eu
@@ -41,10 +43,10 @@ pin_field() {
     process.stdout.write(value);
   ' "$1"
 }
-ARCHIVE=$(pin_field archive) || fail "the record $RECORD has no pin.archive."
+ARCHIVE_URL=$(pin_field archive) || fail "the record $RECORD has no pin.archive."
 ARCHIVE_SHA256=$(pin_field sha256) || fail "the record $RECORD has no pin.sha256."
-case $ARCHIVE in /*) ;; *) ARCHIVE="$top/$ARCHIVE" ;; esac
-[ -f "$ARCHIVE" ] || fail "the archive $ARCHIVE does not exist."
+ARCHIVE=${OSCAL_SPECS_ARCHIVE:-}
+[ -n "$ARCHIVE" ] && [ -f "$ARCHIVE" ] || fail "OSCAL_SPECS_ARCHIVE is not set, or names no file (${ARCHIVE:-not set}). Set OSCAL_SPECS_ARCHIVE to the pinned archive file. The record names it at $ARCHIVE_URL"
 
 if command -v sha256sum >/dev/null 2>&1; then
   actual=$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)
