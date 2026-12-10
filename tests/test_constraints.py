@@ -580,6 +580,17 @@ def test_an_index_entry_has_partial_and_remote_together() -> None:
     assert manifest(*remote_index_pair()).partial_names == {"ids"}
 
 
+def test_a_remote_member_on_a_non_index_entry_is_a_manifest_error() -> None:
+    raw = entry(
+        "index-has-key",
+        "k",
+        "$[0]['parts'][*]",
+        remote={"link": ["$[0]['links'][*]"], "target": ["$[0]"]},
+    )
+    with pytest.raises(ManifestError, match="only valid on an index"):
+        manifest(raw)
+
+
 def test_a_remote_query_with_a_slice_names_the_entry() -> None:
     raw = entry(
         "index",

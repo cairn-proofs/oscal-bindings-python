@@ -7,6 +7,7 @@ function over a mapping of URIs to documents or exceptions.
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any
 
 import pytest
@@ -352,6 +353,26 @@ def test_an_unexpected_resolver_error_is_silent_in_non_strict_mode() -> None:
         )
     )
     assert _check(document, {_URI: RuntimeError("boom")}) == []
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_a_yaml_target_without_pyyaml_raises_import_error_in_both_modes(
+    monkeypatch: pytest.MonkeyPatch, strict: bool
+) -> None:
+    """RCS-005: a missing dependency is not an unresolved link."""
+    document = _parse(
+        _ssp(
+            by_components=[_by_component(_uuid(0xA1), provided_by=[_uuid(0xAF)])],
+            leveraged_hrefs=[_URI],
+        )
+    )
+    monkeypatch.setitem(sys.modules, "yaml", None)
+
+    def resolver(uri: str) -> tuple[bytes, str]:
+        return b"system-security-plan:\n  uuid: x\n", uri
+
+    with pytest.raises(ImportError):
+        ob.check_remote_constraints(document, None, resolver, strict)
 
 
 # --- CNS-029: a remote node gives no other result ---

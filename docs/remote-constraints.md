@@ -160,19 +160,23 @@ The resolver uses the same categories as the reference operations. It reports a 
 | Hash of a resource does not match | Link unresolved, index silent | Raises `OscalIntegrityError` |
 | Relative `href` and no base URI | Link unresolved, index silent | Raises `OscalReferenceError` |
 | A selected location is not a document link | Raises `OscalAccessError` | Raises `OscalAccessError` |
+| Target is YAML and PyYAML is not installed | Raises `ImportError` | Raises `ImportError` |
 
 With `strict=True`, the operation raises the error of the first document link in location order and does not read the
 later links. With `strict=False`, it reads each link. One unresolved link makes its index incomplete, so the operation
 returns no failure for that index even when another link of the same index resolved. A plan with no document link has a
 complete index, so a local key that no local node holds still gives a failure.
 
+A missing PyYAML is a problem of the environment, not of the link, so `ImportError` is raised in both modes. A silent
+skip would report a clean result for an index that the operation never completed.
+
 A leveraged plan that fails its own constraint checks counts as an unresolved link: the operation parses the target
 with the same checks as `parse_oscal`. In non-strict mode the failure is silent, and in strict mode it is the
 `OscalParseError` of the target.
 
 The parse operations, `validate_oscal`, and `validate_element` take no resolver and keep a remote index partial. They
-report no failure for a remote key. Call `check_remote_constraints` after a parse when you need the remote check.
-`validate_oscal` and `validate_element` also keep this behavior: they never call a resolver.
+report no failure for a remote key, and they never call a resolver. Call `check_remote_constraints` after a parse when
+you need the remote check.
 
 See [Reference resolution](reference-resolution.md) for the resolver contract and [Errors](errors.md) for the error
 categories.

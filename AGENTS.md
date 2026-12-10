@@ -124,6 +124,7 @@ src/oscal_bindings/
     parser.py          # parse_oscal / parse_oscal_file / serialize_oscal /
                        # validate_oscal + 8 typed parse_* functions; OscalParseError
     reference_resolution.py # resolve_import / resolve_link / resolve_document_link
+    remote_constraints.py   # check_remote_constraints: reads the document links of a partial index (CNS-028)
     profile_resolution.py   # resolve_profile: the chain of profiles and the phase order
     _profile_import.py      # Import phase: selection of controls, loose param pool
     _profile_merge.py       # Merge phase: keep, flat, as-is, custom

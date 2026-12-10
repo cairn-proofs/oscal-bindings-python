@@ -88,6 +88,9 @@ def check_remote_constraints(
             malformed result.
         FileNotFoundError: With `strict` set, the resolver reports no target, or
             a fragment names no back-matter resource.
+        ImportError: A target is YAML and the optional PyYAML dependency is not
+            installed. This is a missing dependency, not an unresolved link, so
+            it is raised in both modes and never gives a silent empty index.
     """
     if not isinstance(strict, bool):
         msg = f"strict must be a bool, not {type(strict).__name__}"

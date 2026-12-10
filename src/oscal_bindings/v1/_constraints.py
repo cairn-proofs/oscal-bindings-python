@@ -188,7 +188,11 @@ def compile_manifest(raw: dict[str, Any]) -> Manifest:
         test = item.get("test")
         partial = bool(item.get("partial", False))
         remote_value = item.get("remote")
-        if item["kind"] == "index" and partial != (remote_value is not None):
+        if item["kind"] != "index":
+            if remote_value is not None:
+                msg = f"constraint {label}: remote is only valid on an index entry"
+                raise ManifestError(msg)
+        elif partial != (remote_value is not None):
             if partial:
                 msg = f"constraint {label}: a partial index entry has no remote"
             else:
@@ -1053,7 +1057,7 @@ def _remote_links(
                 nodes = list(dict.fromkeys(itertools.chain.from_iterable(selected)))
             for node in nodes:
                 entries = links.setdefault(run.location(node), [])
-                if entry not in entries:
+                if all(known.position != entry.position for known in entries):
                     entries.append(entry)
     return links
 
