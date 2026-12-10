@@ -52,22 +52,25 @@ class OscalLimitExceededError(Exception):
 
 @dataclass
 class ValidationError:
-    """One failure of an element.
+    """One failure of `validate_element` or `check_remote_constraints`.
 
     Attributes:
-        location: The Normalized Path (RFC 9535) of the failing node in the
-            array that holds only the element, such as ``$[0]['how-many']``.
-            It starts with ``$[0]``. An item of a list element has its own
-            index, such as ``$[0][1]``. For a missing member or an unknown
-            member it is the path of the object that holds the member.
+        location: The Normalized Path (RFC 9535) of the failing node.
+            `validate_element` starts it with ``$[0]``, the array that holds
+            only the element, such as ``$[0]['how-many']``. An item of a list
+            element has its own index, such as ``$[0][1]``. For a missing
+            member or an unknown member it is the path of the object that
+            holds the member. `check_remote_constraints` starts it at the
+            document root, such as
+            ``$['system-security-plan']['control-implementation']``.
         message: The message of the failure.
         id: The `id` of the manifest entry that fails, for a failure of a
-            constraint of the manifest (the rules that the schema cannot state,
-            such as the length of a hash value). It is `None` for a failure of
-            the schema. An element that fails the schema has no constraint
-            failure. The `index` and `index-has-key` entries of the manifest
-            are not applied to an element, because an element holds no
-            document.
+            constraint of the manifest (the rules that the schema cannot
+            state, such as the length of a hash value). It is `None` for a
+            failure of the schema. An element that fails the schema has no
+            constraint failure. The `index` and `index-has-key` entries of the
+            manifest are not applied to an element, because an element holds
+            no document.
     """
 
     location: str

@@ -80,7 +80,7 @@ An element holds no document, so the entries that look up a key in a document (`
 
 `make_hash`, `make_rlink`, and `make_resource` check the element that they build in the same way and raise `OscalBuilderError` for each failure (see [Building and serializing models](models.md)).
 
-**Breaking change:** earlier releases accepted a document that conforms to the schema and fails the constraint manifest. Now `parse_oscal`, `parse_oscal_file`, the typed parsers, the YAML parsers, `OscalDoc.from_json`, and `OscalDoc.from_file` raise `OscalParseError` for it, and `validate_oscal` returns `False`. There is no switch to turn the check off. The rules that read another document (a `provided-by` link into a leveraged system) are not applied.
+**Breaking change:** earlier releases accepted a document that conforms to the schema and fails the constraint manifest. Now `parse_oscal`, `parse_oscal_file`, the typed parsers, the YAML parsers, `OscalDoc.from_json`, and `OscalDoc.from_file` raise `OscalParseError` for it, and `validate_oscal` returns `False`. There is no switch to turn the check off. The rules that read another document (a `provided-by` link into a leveraged system) stay partial during a parse. [`check_remote_constraints`](remote-constraints.md) resolves those links and returns their failures.
 
 ## Error categories
 
@@ -88,10 +88,10 @@ A typed parser (JSON or YAML) raises `OscalDocumentTypeMismatchError` for a docu
 
 The resolution operations use three more categories. Each one has no parent category:
 
-1. `OscalReferenceError`: a reference error. `resolve_import` and `resolve_document_link` raise it for an invalid base URI, a relative reference with no base URI, a resource with no readable candidate, or a `base64` value that is not canonical RFC 4648. `resolve_import` also raises it when the reference does not name a supported import `href`.
-2. `OscalIntegrityError`: an integrity error. `resolve_import` and `resolve_document_link` raise it when a supported hash does not match the content of an `rlink`.
+1. `OscalReferenceError`: a reference error. `resolve_import` and `resolve_document_link` raise it for an invalid base URI, a relative reference with no base URI, a resource with no readable candidate, or a `base64` value that is not canonical RFC 4648. `resolve_import` also raises it when the reference does not name a supported import `href`. `check_remote_constraints` raises it for an invalid base URI in both modes, and for a relative link with no base URI in strict mode.
+2. `OscalIntegrityError`: an integrity error. `resolve_import`, `resolve_document_link`, and `check_remote_constraints` in strict mode raise it when a supported hash does not match the content of an `rlink`.
 3. `OscalResolutionError`: a resolution error. `resolve_profile` raises it for an import cycle, a result that is not schema-valid, and an `oscal-version` that is not `MAJOR.MINOR.PATCH` or whose major version differs from the active release (see [Profile resolution](profile-resolution.md#errors)).
 
-The two link operations raise `OscalAccessError` for a location that is not a link of the required kind. `resolve_link` reads no target and raises neither `OscalReferenceError` nor `OscalIntegrityError`.
+The link operations raise `OscalAccessError` for a location that is not a link of the required kind. `resolve_link` reads no target and raises neither `OscalReferenceError` nor `OscalIntegrityError`. `check_remote_constraints` raises `OscalDocumentTypeMismatchError` in strict mode when a target is not a system security plan.
 
 Each class is a direct subclass of `Exception`. No class is a subclass of `OscalParseError` or `FileNotFoundError`, or of another class in this list. The parse operations do not raise these resolution categories.

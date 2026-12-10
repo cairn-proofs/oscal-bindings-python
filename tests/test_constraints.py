@@ -19,7 +19,10 @@ import pytest
 from oscal_bindings.v1._constraints import (
     BigInt,
     Manifest,
+    ManifestError,
+    _Run,
     check_document,
+    check_document_remote,
     check_element,
     compile_manifest,
     failure_message,
@@ -28,7 +31,7 @@ from oscal_bindings.v1._constraints import (
     load_manifest,
     to_rust_pattern,
 )
-from oscal_bindings.v1._jsonpath import And, Exists, Matches, Not, Or
+from oscal_bindings.v1._jsonpath import And, Exists, Matches, Not, Or, QueryError
 from oscal_bindings.v1._locations import normalized_path
 
 CTX = "$['root']"
@@ -488,6 +491,10 @@ def test_a_partial_index_is_marked_and_its_entries_give_no_failure() -> None:
 @pytest.mark.spec("CNS-015.02")
 def test_a_reference_into_another_document_gives_no_failure() -> None:
     parts, refs = index_pair(partial=True)
+    parts["remote"] = {
+        "link": ["$[0]['links'][*]"],
+        "target": ["$[0]['parts'][*]"],
+    }
     refs["reportable"] = False
     document = doc({"parts": [], "refs": [{"ref": ["held-by-the-leveraged-ssp"]}]})
     assert found(manifest(parts, refs), document) == []
@@ -498,6 +505,272 @@ def test_the_shipped_manifest_has_partial_indexes() -> None:
     assert names
     by_name = {e.index_name: e for e in load_manifest().by_kind["index"]}
     assert all(by_name[n].partial for n in names)
+
+
+# --- CNS-027 to CNS-030: the remote part of a partial index ---
+
+
+def remote_index_pair(*, reportable: bool = False) -> list[dict[str, Any]]:
+    """An `index` entry with a remote part and its `index-has-key` entry."""
+    parts = entry(
+        "index",
+        "i",
+        "$[0]['parts'][*]",
+        partial=True,
+        **{
+            "index-name": "ids",
+            "key-fields": [{"target": ["$[0]['id']"]}],
+            "remote": {
+                "link": ["$[0]['links'][*]"],
+                "target": ["$[0]['parts'][*]"],
+            },
+        },
+    )
+    refs = entry(
+        "index-has-key",
+        "h",
+        "$[0]['refs'][*]",
+        partial=True,
+        reportable=reportable,
+        **{
+            "index-name": "ids",
+            "key-fields": [{"target": ["$[0]['ref']"]}],
+        },
+    )
+    return [parts, refs]
+
+
+def remote_found(
+    m: Manifest,
+    document: Any,
+    load: Any,
+    unresolved: tuple[type[Exception], ...] = (),
+) -> list[tuple[str, str]]:
+    return [
+        (f.id, normalized_path(f.location))
+        for f in check_document_remote(document, load, unresolved, m)
+    ]
+
+
+def shipped_remote_entry() -> Any:
+    found = [e for e in load_manifest().entries if e.remote is not None]
+    assert [e.id for e in found] == ["oscal-ssp-by-component-uuid-index"]
+    return found[0]
+
+
+def test_the_shipped_manifest_has_remote_on_one_index_entry() -> None:
+    """CMD-003: the manifest compiler reads the remote queries of an index."""
+    assert shipped_remote_entry().remote is not None
+
+
+def test_an_index_entry_has_partial_and_remote_together() -> None:
+    with pytest.raises(ManifestError, match="partial index"):
+        manifest(entry("index", "i", "$[0]['parts'][*]", partial=True))
+    with pytest.raises(ManifestError, match="not partial"):
+        manifest(
+            entry(
+                "index",
+                "i",
+                "$[0]['parts'][*]",
+                partial=False,
+                remote={"link": ["$[0]['links'][*]"], "target": ["$[0]"]},
+            )
+        )
+    # An index-has-key entry has `partial` and never `remote`.
+    assert manifest(*remote_index_pair()).partial_names == {"ids"}
+
+
+def test_a_remote_query_with_a_slice_names_the_entry() -> None:
+    raw = entry(
+        "index",
+        "remote-entry",
+        "$[0]['parts'][*]",
+        partial=True,
+        remote={
+            "link": ["$[0]['links'][0:1]"],
+            "target": ["$[0]['parts'][*]"],
+        },
+    )
+    with pytest.raises(QueryError) as raised:
+        manifest(raw)
+    assert "remote-entry" in str(raised.value)
+    assert "slice" in str(raised.value)
+
+
+@pytest.mark.spec("CNS-027.01")
+def test_the_shipped_remote_link_query_selects_only_the_leveraged_link() -> None:
+    body = {
+        "system-implementation": {
+            "leveraged-authorizations": [
+                {
+                    "links": [
+                        {"href": "u:leveraged", "rel": "system-security-plan"},
+                        {"href": "u:other", "rel": "other"},
+                    ]
+                }
+            ],
+            "components": [
+                {"links": [{"href": "u:component", "rel": "system-security-plan"}]}
+            ],
+        }
+    }
+    remote = shipped_remote_entry()
+    run = _Run({"system-security-plan": body}, None, load_manifest())
+    selected = [
+        run.location(node)
+        for context in run.contexts(remote)
+        for query in remote.remote.links
+        for node in run.tree.select_array(query, context)
+    ]
+    assert selected == [
+        (
+            "system-security-plan",
+            "system-implementation",
+            "leveraged-authorizations",
+            0,
+            "links",
+            0,
+        )
+    ]
+
+
+@pytest.mark.spec("CNS-027.02")
+def test_the_shipped_remote_target_query_selects_both_by_components() -> None:
+    body = {
+        "control-implementation": {
+            "implemented-requirements": [
+                {
+                    "by-components": [{"uuid": "in-requirement"}],
+                    "statements": [{"by-components": [{"uuid": "in-statement"}]}],
+                }
+            ]
+        }
+    }
+    remote = shipped_remote_entry()
+    run = _Run([body], None, load_manifest())
+    selected = [
+        run.tree.values[node]["uuid"]
+        for query in remote.remote.targets
+        for node in run.tree.select_array(query, 1)
+    ]
+    assert selected == ["in-requirement", "in-statement"]
+
+
+@pytest.mark.spec("CNS-028.01", "CNS-015.03")
+def test_a_remote_key_completes_the_partial_index() -> None:
+    m = manifest(*remote_index_pair())
+    document = doc(
+        {"parts": [], "refs": [{"ref": "remote"}], "links": [{"href": "u:l"}]}
+    )
+    calls: list[tuple[str | int, ...]] = []
+
+    def load(location: tuple[str | int, ...]) -> Any:
+        calls.append(location)
+        return {"parts": [{"id": "remote"}]}
+
+    assert remote_found(m, document, load) == []
+    assert calls == [("root", "links", 0)]
+
+
+@pytest.mark.spec("CNS-029.01")
+def test_a_local_key_and_a_remote_key_do_not_collide() -> None:
+    m = manifest(*remote_index_pair())
+    document = doc(
+        {
+            "parts": [{"id": "same"}],
+            "refs": [{"ref": "same"}],
+            "links": [{"href": "u:l"}],
+        }
+    )
+
+    def load(_location: tuple[str | int, ...]) -> Any:
+        return {"parts": [{"id": "same"}]}
+
+    assert remote_found(m, document, load) == []
+
+
+@pytest.mark.spec("CNS-028.03")
+def test_no_document_link_calls_load_zero_times() -> None:
+    m = manifest(*remote_index_pair())
+    document = doc({"parts": [], "refs": [{"ref": "missing"}]})
+
+    def load(_location: tuple[str | int, ...]) -> Any:
+        raise AssertionError
+
+    # The index is complete, so the local failure is reportable.
+    assert remote_found(m, document, load) == [("h", "$['root']['refs'][0]")]
+
+
+def test_a_non_reportable_partial_has_key_entry_reports_once_when_complete() -> None:
+    parts, refs = remote_index_pair()
+    assert refs["reportable"] is False
+    m = manifest(parts, refs)
+    document = doc(
+        {
+            "parts": [{"id": "known"}],
+            "refs": [{"ref": "known"}, {"ref": "missing"}],
+        }
+    )
+    assert remote_found(m, document, lambda _: {}) == [("h", "$['root']['refs'][1]")]
+
+
+@pytest.mark.spec("CNS-030.05")
+def test_one_unresolved_link_silences_the_index_although_one_resolves() -> None:
+    m = manifest(*remote_index_pair())
+    document = doc(
+        {
+            "parts": [],
+            "refs": [{"ref": "remote"}],
+            "links": [{"href": "u:first"}, {"href": "u:second"}],
+        }
+    )
+    calls: list[tuple[str | int, ...]] = []
+
+    def load(location: tuple[str | int, ...]) -> Any:
+        calls.append(location)
+        if location[-1] == 0:
+            return {"parts": [{"id": "remote"}]}
+        raise FileNotFoundError(location)
+
+    assert remote_found(m, document, load, (OSError,)) == []
+    assert [location[-1] for location in calls] == [0, 1]
+
+
+@pytest.mark.spec("CNS-030.06")
+def test_the_first_exception_in_location_order_propagates_with_no_unresolved() -> None:
+    m = manifest(*remote_index_pair())
+    document = doc(
+        {
+            "parts": [],
+            "refs": [],
+            "links": [{"href": "u:first"}, {"href": "u:second"}],
+        }
+    )
+    calls: list[tuple[str | int, ...]] = []
+
+    def load(location: tuple[str | int, ...]) -> Any:
+        calls.append(location)
+        if location[-1] == 0:
+            msg = "first"
+            raise FileNotFoundError(msg)
+        msg = "second"
+        raise RuntimeError(msg)
+
+    with pytest.raises(FileNotFoundError, match="first"):
+        remote_found(m, document, load)
+    assert [location[-1] for location in calls] == [0]
+
+
+def test_an_exception_outside_the_unresolved_types_propagates() -> None:
+    m = manifest(*remote_index_pair())
+    document = doc({"parts": [], "refs": [], "links": [{"href": "u:l"}]})
+
+    def load(_location: tuple[str | int, ...]) -> Any:
+        msg = "not an unresolved category"
+        raise RuntimeError(msg)
+
+    with pytest.raises(RuntimeError, match="not an unresolved category"):
+        remote_found(m, document, load, (OSError,))
 
 
 def test_a_key_field_with_several_values_gives_one_key_for_each_value() -> None:

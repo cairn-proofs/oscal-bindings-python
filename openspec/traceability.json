@@ -357,6 +357,17 @@
       ]
     },
     {
+      "name": "check_remote_constraints",
+      "requirements": [
+        "CNS-015",
+        "CNS-027",
+        "CNS-028",
+        "CNS-029",
+        "CNS-030",
+        "REF-016"
+      ]
+    },
+    {
       "name": "resolve_profile",
       "requirements": [
         "PRR-001",
@@ -447,7 +458,7 @@
     "CNS-012": "implemented",
     "CNS-013": "implemented",
     "CNS-014": "implemented",
-    "CNS-015": "not-implemented",
+    "CNS-015": "implemented",
     "CNS-016": "implemented",
     "CNS-017": "implemented",
     "CNS-018": "implemented",
@@ -455,10 +466,10 @@
     "CNS-024": "implemented",
     "CNS-025": "implemented",
     "CNS-026": "implemented",
-    "CNS-027": "not-implemented",
-    "CNS-028": "not-implemented",
-    "CNS-029": "not-implemented",
-    "CNS-030": "not-implemented",
+    "CNS-027": "implemented",
+    "CNS-028": "implemented",
+    "CNS-029": "implemented",
+    "CNS-030": "implemented",
     "ELV-001": "implemented",
     "ELV-002": "implemented",
     "ELV-003": "implemented",
@@ -619,19 +630,7 @@
   "corpus": {
     "cases": 546,
     "failed": [],
-    "expected": [
-      "check-remote-constraints/document-type-mismatch-strict",
-      "check-remote-constraints/leveraged-with-document-link",
-      "check-remote-constraints/local-key-and-remote-key",
-      "check-remote-constraints/no-document-link",
-      "check-remote-constraints/not-found",
-      "check-remote-constraints/not-found-strict",
-      "check-remote-constraints/relative-base-uri",
-      "check-remote-constraints/satisfied",
-      "check-remote-constraints/two-links-not-found-strict",
-      "check-remote-constraints/two-links-one-not-found",
-      "check-remote-constraints/unsatisfied"
-    ]
+    "expected": []
   },
-  "badge": "0.11.0+oscal.1.2.3 | 97% implemented | 100% pass (11 expected failures)"
+  "badge": "0.11.0+oscal.1.2.3 | 100% implemented | 100% pass"
 }

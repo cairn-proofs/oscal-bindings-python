@@ -127,6 +127,7 @@ oscal-bindings is the typed data-binding layer for one OSCAL release: Pydantic m
 - [Building and serializing models](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/models.md): builders, field names vs. OSCAL names, serialization defaults
 - [Datetimes](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/datetimes.md) and [YAML](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/yaml.md)
 - [Reference resolution](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/reference-resolution.md): caller resolvers, locations, resources, and integrity
+- [Remote constraint checks](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/remote-constraints.md): `check_remote_constraints`, strict mode, and remote indexes
 - [Profile resolution](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/profile-resolution.md): `resolve_profile`, its result, and its errors
 - [Errors](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/errors.md): error entries and categories
 - [Resource limits](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/limits.md): every parse limit, and garbage-collection tuning

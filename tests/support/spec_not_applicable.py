@@ -101,17 +101,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "directory."
     ),
     # -- constraint-validation ----------------------------------------------------
-    "CNS-027.01": (
-        "KNOWN GAP #115: the binding runs no link query of an index entry that "
-        "reads another document yet, so no test shows that the link queries of "
-        "the system security plan entry select the link of a leveraged "
-        "authorization and no other node."
-    ),
-    "CNS-027.02": (
-        "KNOWN GAP #115: the binding runs no target query of an index entry that "
-        "reads another document yet, so no test shows that the target queries of "
-        "the system security plan entry select both by-component objects."
-    ),
     # -- document-facade ----------------------------------------------------------
     # -- document-parsing ---------------------------------------------------------
     "PRS-010.01": (

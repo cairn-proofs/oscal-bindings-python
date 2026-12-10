@@ -56,6 +56,7 @@ PUBLISHED_ALL = frozenset(
         "PlanOfActionAndMilestonesDocument",
         "ProfileDocument",
         "SystemSecurityPlanDocument",
+        "check_remote_constraints",
         "get_supported_element_types",
         "make_hash",
         "make_resource",

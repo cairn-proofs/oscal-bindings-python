@@ -6,41 +6,18 @@ runs each listed case as a strict expected failure: when the defect is fixed,
 the case passes unexpectedly and the run fails until its rule is removed. A
 literal case id that isn't in the pinned corpus also fails the run.
 
-Each rule reads the fields of the corpus cases, so a pin move changes the
-mappings with no hand edit. A fix removes its rule, not a case entry. A case
-that the runner skips for its ``yaml`` field has no rule.
-
-1. A ``check-remote-constraints`` case needs the operation and the evaluation of
-   the constraints that read another document (#115). It fails ``test_case``.
-
-The evaluation of the metaschema constraints (#102) has no rule: each case with
-``expected-constraints`` passes, except the cases of rule 1.
-``test_case_detail`` has no item for the five operations of reference resolution,
-profile resolution, and remote constraints.
+The binding currently has no rule. The evaluation of the metaschema
+constraints (#102) and the remote constraint checks (#115) pass each case.
+``test_case_detail`` has no item for the five operations of reference
+resolution, profile resolution, and remote constraints.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from support.corpus_resolver import yaml_mismatch
-
-ISSUES = "https://github.com/cairn-proofs/oscal-bindings-python/issues"
-REMOTE_CONSTRAINTS_ISSUE = f"{ISSUES}/115"
-
-
-def _issue(case: dict[str, Any]) -> str | None:
-    """Give the issue of the rule that selects the case for ``test_case``, if any."""
-    operation = case["operation"]
-    if operation == "check-remote-constraints":
-        return REMOTE_CONSTRAINTS_ISSUE
-    return None
-
 
 def expected_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
-    """Map the id of each case that ``test_case`` fails to the issue that tracks it."""
-    return {
-        c["id"]: issue
-        for c in cases
-        if not yaml_mismatch(c) and (issue := _issue(c)) is not None
-    }
+    """Map the id of each case that ``test_case`` fails to its issue, if any."""
+    del cases  # no rule selects a case
+    return {}
