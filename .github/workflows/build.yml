@@ -184,6 +184,38 @@ jobs:
       - name: Build wheel and sdist
         run: hatch build
 
+      # LICENSE and NOTICE must travel inside both archives (pyproject.toml
+      # license-files). The wheel keeps them in <name>.dist-info/licenses/, the
+      # sdist at the top of <name>-<version>/. The match is on the whole path, so
+      # a stray docs/NOTICE does not count. Exactly one wheel and one sdist are
+      # expected, because the upload below ships every match.
+      - name: Check LICENSE and NOTICE are in the wheel and sdist
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wheels=(build/*.whl)
+          sdists=(build/*.tar.gz)
+          if [ "${#wheels[@]}" -ne 1 ] || [ "${#sdists[@]}" -ne 1 ]; then
+            echo "::error::Expected one wheel and one sdist in build/, found ${#wheels[@]} and ${#sdists[@]}"
+            exit 1
+          fi
+          wheel_files="$(unzip -Z1 "${wheels[0]}")"
+          sdist_files="$(tar -tzf "${sdists[0]}")"
+          echo "::group::${wheels[0]}"; echo "$wheel_files"; echo "::endgroup::"
+          echo "::group::${sdists[0]}"; echo "$sdist_files"; echo "::endgroup::"
+          missing=0
+          for name in LICENSE NOTICE; do
+            if ! grep -Eqx "[^/]+\.dist-info/licenses/$name" <<< "$wheel_files"; then
+              echo "::error::$name is missing from ${wheels[0]}"
+              missing=1
+            fi
+            if ! grep -Eqx "[^/]+/$name" <<< "$sdist_files"; then
+              echo "::error::$name is missing from ${sdists[0]}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       - name: Upload python packages
         uses: actions/upload-artifact@v4
         with:
