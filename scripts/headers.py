@@ -40,7 +40,7 @@ import enum
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - runs git to list the tracked files
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -251,7 +251,7 @@ def tracked_files(root: Path) -> list[str]:
         msg = "git is not on the PATH"
         raise GitError(msg)
     try:
-        result = subprocess.run(  # noqa: S603
+        result = subprocess.run(  # noqa: S603  # nosec B603 - git path from shutil.which, constant arguments
             [git, "-C", str(root), "ls-files", "-z"],
             capture_output=True,
             check=False,
