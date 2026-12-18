@@ -32,6 +32,19 @@ hatch run docs             # build the API docs (scripts/build_docs.py) and chec
 hatch run release          # full pipeline: generate + lint + typing + security + test + coverage + docs
 ```
 
+`.git-blame-ignore-revs` lists the commit that inserted the license headers
+(`Insert the license headers (#139)`), so blame keeps showing who last changed each
+line of real code. GitHub's blame view reads the file without configuration. For
+local `git blame`, run this once per clone:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+`python scripts/headers.py` checks the license headers of the owned source files, and
+`python scripts/headers.py --fix` inserts the missing ones. `hatch test` runs the same
+check through `tests/test_headers.py`, so a new owned file without the header fails CI.
+
 `hatch run security` runs in its own detached, locked `security` env
 (`requirements/requirements-security.txt`) so the scanners' dependencies stay out of
 `default` and, through its constraint, `hatch-test`. Bandit reads `[tool.bandit]` in
