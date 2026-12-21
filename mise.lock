@@ -3,10 +3,10 @@
 lockfile_version = 2
 
 [[tools."npm:@fission-ai/openspec"]]
-version = "2.0.0"
-aube = { path = ".mise/locks/npm-fission-ai-openspec/2.0.0", digest = "sha256:85843af60902f2ec4c182aa9bd7d7df3503ec67d37ebf518df192ece21669cb0" }
+version = "2.4.1"
+aube = { path = ".mise/locks/npm-fission-ai-openspec/2.4.1", digest = "sha256:2a16553d28743c61a7296c5af92a333084fc406ab6479936d4ec639efa77c487" }
 backend = "npm:@fission-ai/openspec"
-specifiers = ["2.0"]
+specifiers = ["2.4"]
 
 [[tools."pypi:hatch"]]
 version = "1.18.1"
