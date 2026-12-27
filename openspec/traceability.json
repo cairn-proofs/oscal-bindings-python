@@ -14,7 +14,10 @@
         "PRS-020",
         "PRS-021",
         "PRS-022",
-        "PRS-023"
+        "PRS-023",
+        "PRS-025",
+        "PRS-026",
+        "PRS-027"
       ]
     },
     {
@@ -26,7 +29,10 @@
         "PRS-020",
         "PRS-021",
         "PRS-022",
-        "PRS-023"
+        "PRS-023",
+        "PRS-025",
+        "PRS-026",
+        "PRS-027"
       ]
     },
     {
@@ -92,7 +98,8 @@
       "requirements": [
         "ERR-002",
         "PRS-015",
-        "PRS-020"
+        "PRS-020",
+        "PRS-026"
       ]
     },
     {
@@ -102,7 +109,10 @@
         "PRS-013",
         "PRS-015",
         "PRS-021",
-        "PRS-022"
+        "PRS-022",
+        "PRS-025",
+        "PRS-026",
+        "PRS-027"
       ]
     },
     {
@@ -112,7 +122,10 @@
         "PRS-013",
         "PRS-015",
         "PRS-021",
-        "PRS-022"
+        "PRS-022",
+        "PRS-025",
+        "PRS-026",
+        "PRS-027"
       ]
     },
     {
@@ -184,7 +197,10 @@
         "PRS-020",
         "PRS-021",
         "PRS-022",
-        "PRS-023"
+        "PRS-023",
+        "PRS-025",
+        "PRS-026",
+        "PRS-027"
       ]
     },
     {
@@ -283,7 +299,15 @@
         "ERR-010",
         "PRS-015",
         "PRS-021",
-        "PRS-022"
+        "PRS-022",
+        "PRS-027"
+      ]
+    },
+    {
+      "name": "OscalDeclaredVersion",
+      "requirements": [
+        "ERR-010",
+        "PRS-027"
       ]
     },
     {
@@ -421,6 +445,8 @@
         "PRR-049",
         "PRR-050",
         "PRR-051",
+        "PRR-052",
+        "PRR-053",
         "ERR-016"
       ]
     },
@@ -557,8 +583,8 @@
     "PRR-049": "implemented",
     "PRR-050": "implemented",
     "PRR-051": "implemented",
-    "PRR-052": "not-implemented",
-    "PRR-053": "not-implemented",
+    "PRR-052": "implemented",
+    "PRR-053": "implemented",
     "PRS-001": "implemented",
     "PRS-002": "implemented",
     "PRS-003": "implemented",
@@ -583,9 +609,9 @@
     "PRS-022": "implemented",
     "PRS-023": "implemented",
     "PRS-024": "implemented",
-    "PRS-025": "not-implemented",
-    "PRS-026": "not-implemented",
-    "PRS-027": "not-implemented",
+    "PRS-025": "implemented",
+    "PRS-026": "implemented",
+    "PRS-027": "implemented",
     "REF-001": "implemented",
     "REF-002": "implemented",
     "REF-003": "implemented",
@@ -639,18 +665,7 @@
   "corpus": {
     "cases": 572,
     "failed": [],
-    "expected": [
-      "parse/oscal-version-earlier-unknown-field",
-      "parse/oscal-version-major-0",
-      "parse/oscal-version-major-10",
-      "parse/oscal-version-major-2",
-      "parse/oscal-version-major-2-rc",
-      "resolve-profile/custom-two-sources",
-      "resolve-profile/major-schema-fault",
-      "resolve-profile/marker-prop",
-      "resolve-profile/title-inside",
-      "resolve-profile/version-bad"
-    ]
+    "expected": []
   },
-  "badge": "0.13.0+oscal.1.2.3 | 96% implemented | 100% pass (10 expected failures)"
+  "badge": "0.13.0+oscal.1.2.3 | 99% implemented | 100% pass"
 }

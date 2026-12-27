@@ -393,3 +393,29 @@ def test_a_builder_failure_of_the_schema_keeps_the_pydantic_entries() -> None:
     assert info.value.errors
     assert all("id" not in e for e in info.value.errors)
     assert info.value.__cause__ is not None
+
+
+def test_another_major_version_gets_no_constraint_entry() -> None:
+    """CNS-017: a document that fails the schema gets no constraint result."""
+    document = catalog(bogus_property())
+    document["catalog"]["metadata"]["oscal-version"] = "2.0.0"
+    error = parse_error(document)
+
+    assert [entry["type"] for entry in error.errors] == ["oscal_version_major"]
+    assert all("id" not in entry for entry in error.errors)
+    assert error.version == ob.OscalDeclaredVersion("2.0.0", "1.2.3")
+    assert validate_oscal(json.dumps(document)) is False
+
+
+def test_an_earlier_release_constraint_failure_has_version_property() -> None:
+    """D4 item 1: a constraint failure keeps the version of another release."""
+    document = catalog(bogus_property())
+    document["catalog"]["metadata"]["oscal-version"] = "1.2.2"
+    error = parse_error(document)
+
+    assert error.errors
+    assert all(entry["type"] == "constraint_failure" for entry in error.errors)
+    assert any(
+        entry["id"] == "oscal-metadata-prop-name-values" for entry in error.errors
+    )
+    assert error.version == ob.OscalDeclaredVersion("1.2.2", "1.2.3")

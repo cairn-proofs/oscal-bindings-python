@@ -326,7 +326,7 @@ def test_test_case_detail_has_no_item_for_the_five_operations() -> None:
 # --- The rules by operation ----------------------------------------------------------
 
 
-def test_the_expected_failure_rules_select_the_013_gaps() -> None:
+def test_the_expected_failure_rules_are_empty() -> None:
     cases = [
         {"id": "i", "operation": "resolve-import"},
         {"id": "l", "operation": "resolve-link", "expected-category": "x"},
@@ -354,18 +354,10 @@ def test_the_expected_failure_rules_select_the_013_gaps() -> None:
             "expected-version-property": {"declared": "2.0.0", "release": "1.2.3"},
         },
     ]
-    issue = "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    assert expected_failures(cases) == {
-        "v": issue,
-        "resolve-profile/custom-two-sources": issue,
-        "resolve-profile/major-schema-fault": issue,
-        "resolve-profile/marker-prop": issue,
-        "resolve-profile/title-inside": issue,
-        "resolve-profile/version-bad": issue,
-    }
+    assert expected_failures(cases) == {}
 
 
-def test_the_detail_rule_selects_only_parse_cases_with_a_category_and_prs026() -> None:
+def test_the_detail_rule_is_empty_after_the_parse_rules_pass() -> None:
     cases = [
         {
             "id": "selected",
@@ -391,9 +383,7 @@ def test_the_detail_rule_selects_only_parse_cases_with_a_category_and_prs026() -
             "requirements": ["PRS-026.02"],
         },
     ]
-    assert expected_detail_failures(cases) == {
-        "selected": "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    }
+    assert expected_detail_failures(cases) == {}
 
 
 # --- The adapters with fake operations ---------------------------------------

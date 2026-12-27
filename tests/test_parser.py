@@ -36,6 +36,7 @@ from support.spec_artifact import corpus_root, ensure_spec_artifact
 
 from oscal_bindings import OscalDoc, parse_oscal_yaml, validate_element
 from oscal_bindings.parser import (
+    OscalDeclaredVersion,
     OscalDocument,
     OscalDocumentTypeMismatchError,
     OscalParseError,
@@ -1423,3 +1424,175 @@ class TestDuplicateKeyScanText:
         with pytest.raises(OscalParseError) as info:
             parse_oscal(data)
         assert "same key" not in str(info.value)
+
+
+def _catalog_with_version(version: str) -> dict[str, Any]:
+    """Give the minimal catalog with ``metadata.oscal-version`` set."""
+    document = json.loads(MINIMAL_CATALOG)
+    document["catalog"]["metadata"]["oscal-version"] = version
+    return document
+
+
+def test_pee_003_01_and_ert_006_01_another_major_version_has_one_entry() -> None:
+    """PEE-003.01 and ERT-006.01: a valid 2.0.0 catalog has one version entry."""
+    text = json.dumps(_catalog_with_version("2.0.0"))
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(text)
+    error = info.value
+
+    assert error.version == OscalDeclaredVersion("2.0.0", "1.2.3")
+    assert len(error.errors) == 1
+    entry = error.errors[0]
+    assert entry["type"] == "oscal_version_major"
+    assert entry["location"] == "$['catalog']['metadata']['oscal-version']"
+    assert entry["input"] == "2.0.0"
+    assert "2.0.0" in entry["msg"]
+    assert "1.2.3" in entry["msg"]
+
+
+def test_pee_003_02_version_entry_joins_the_other_schema_faults() -> None:
+    """PEE-003.02: the version entry follows a missing-title entry."""
+    document = _catalog_with_version("2.0.0")
+    del document["catalog"]["metadata"]["title"]
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(json.dumps(document))
+    entries = info.value.errors
+
+    assert any(
+        entry["type"] == "missing" and entry["location"] == "$['catalog']['metadata']"
+        for entry in entries
+    )
+    version_entries = [
+        entry for entry in entries if entry["type"] == "oscal_version_major"
+    ]
+    assert len(version_entries) == 1
+    assert version_entries[0]["location"] == (
+        "$['catalog']['metadata']['oscal-version']"
+    )
+
+
+def test_pee_003_03_a_pattern_fault_is_the_one_entry_of_the_value() -> None:
+    """PEE-003.03: a trailing space gives the pattern entry, not a second one."""
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(json.dumps(_catalog_with_version("2.0.0 ")))
+    entries = info.value.errors
+
+    assert len(entries) == 1
+    assert entries[0]["location"] == "$['catalog']['metadata']['oscal-version']"
+    assert entries[0]["type"] != "oscal_version_major"
+    assert info.value.version == OscalDeclaredVersion("2.0.0 ", "1.2.3")
+
+
+def test_ert_006_02_a_document_type_mismatch_carries_the_property() -> None:
+    """ERT-006.02: the typed catalog parser reports the profile's version."""
+    document = json.loads(MINIMAL_PROFILE)
+    document["profile"]["metadata"]["oscal-version"] = "1.2.2"
+    with pytest.raises(OscalDocumentTypeMismatchError) as info:
+        parse_catalog(json.dumps(document))
+    assert info.value.version == OscalDeclaredVersion("1.2.2", "1.2.3")
+
+
+def test_ert_006_04_a_duplicate_key_clears_the_version_property() -> None:
+    """ERT-006.04: a schema fault and a duplicate key give no version property."""
+    document = _catalog_with_version("1.2.2")
+    document["catalog"]["unknown-member"] = True
+    text = json.dumps(document)
+    uuid = document["catalog"]["uuid"]
+    needle = f'"uuid": "{uuid}",'
+    text = text.replace(needle, f"{needle} {needle}", 1)
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(text)
+
+    assert info.value.version is None
+
+
+@pytest.mark.spec("PRS-026.06")
+def test_a_revision_of_another_major_version_parses() -> None:
+    """PRS-026.06: a revisions entry does not decide the major-version check."""
+    document = _catalog_with_version("1.2.3")
+    document["catalog"]["metadata"]["revisions"] = [
+        {"version": "2", "oscal-version": "2.0.0"}
+    ]
+    assert parse_oscal(json.dumps(document)).root.catalog.metadata.oscal_version == (
+        "1.2.3"
+    )
+
+
+@pytest.mark.spec("PRS-027.06")
+def test_a_limit_error_has_no_version_property() -> None:
+    """PRS-027.06: a document of another major stopped by the depth limit."""
+    document = _catalog_with_version("2.0.0")
+    nested: Any = 1
+    for _ in range(250):
+        nested = [nested]
+    document["catalog"]["unknown-member"] = nested
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(json.dumps(document))
+
+    assert info.value.limit == "json_depth"
+    assert info.value.version is None
+
+
+def test_a_5000_digit_major_version_is_a_version_entry_without_int() -> None:
+    """A major number above Python's int limit does not raise ValueError."""
+    declared = "1" * 5000 + ".0.0"
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(json.dumps(_catalog_with_version(declared)))
+    entries = info.value.errors
+
+    assert len(entries) == 1
+    assert entries[0]["type"] == "oscal_version_major"
+    assert entries[0]["input"] == declared
+
+
+def test_validate_oscal_applies_the_major_rule_only_to_a_number() -> None:
+    """A major number other than 1 is invalid; a value with none is valid."""
+    assert validate_oscal(json.dumps(_catalog_with_version("2.0.0"))) is False
+    assert validate_oscal(json.dumps(_catalog_with_version("abc"))) is True
+
+
+def test_a_parse_error_of_the_active_release_has_no_version_property() -> None:
+    """A schema fault of a 1.2.3 document carries no version property."""
+    document = _catalog_with_version("1.2.3")
+    document["catalog"]["unknown-member"] = True
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(json.dumps(document))
+
+    assert info.value.version is None
+
+
+def test_a_major_mismatch_with_a_duplicate_key_has_no_version_property() -> None:
+    """D4: a duplicate key suppresses the property, not the version entry."""
+    document = _catalog_with_version("2.0.0")
+    document["catalog"]["unknown-member"] = True
+    text = json.dumps(document)
+    uuid = document["catalog"]["uuid"]
+    needle = f'"uuid": "{uuid}",'
+    text = text.replace(needle, f"{needle} {needle}", 1)
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(text)
+
+    error = info.value
+    assert error.version is None
+    assert any(entry["type"] == "extra_forbidden" for entry in error.errors)
+    version_entries = [
+        entry for entry in error.errors if entry["type"] == "oscal_version_major"
+    ]
+    assert len(version_entries) == 1
+    assert version_entries[0]["location"] == (
+        "$['catalog']['metadata']['oscal-version']"
+    )
+
+
+def test_escaped_non_ascii_duplicate_keys_clear_the_version_on_bytes() -> None:
+    """D4: the UTF-8 scan equates a raw key with its JSON escape."""
+    document = _catalog_with_version("2.0.0")
+    document["catalog"]["unknown-member"] = True
+    text = json.dumps(document, ensure_ascii=False)
+    needle = '"unknown-member": true'
+    text = text.replace(needle, f'{needle}, "é": 1, "\\u00e9": 2', 1)
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(text.encode("utf-8"))
+
+    assert info.value.version is None
+    assert any(entry["type"] == "oscal_version_major" for entry in info.value.errors)

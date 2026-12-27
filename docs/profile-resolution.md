@@ -83,15 +83,44 @@ The result is valid against the OSCAL schema. It can still fail the constraint m
 control has no statement part. The operation does not evaluate the manifest. For the same reason, it reads each import
 target against the schema only: a target that fails the manifest still resolves.
 
+### The result version
+
+The result takes the highest `oscal-version` of the profile and its imports that has the form of three ASCII-digit
+numbers with no leading zero, capped at the active release. A value of another form, such as `1.0.0-rc2`, `1.2`, or
+`1.02.0`, takes no part. When no value is comparable, or the highest is newer than the active release, the result uses
+the active release. The major-number check is separate: a value whose leading ASCII digits name another major number,
+also `2.0.0-rc1`, raises `OscalResolutionError`.
+
+**Breaking change:** a value that is not `MAJOR.MINOR.PATCH` no longer raises a resolution error by itself. It is
+skipped for the result version.
+
+### Merge and modify details
+
+A custom group copies each included group with its `id`, in import order and then document order. Each copied `title`
+and `class` replaces the earlier value when present, and the copied `params`, `props`, `links`, and `parts` append in
+that order (PRR-032).
+
+An `add` with `by-id` and `position` `starting` or `ending` replaces the `title` of a part or a control, or gives it a
+title. A target model with no `title`, such as a param, ignores it. The operation ignores the `title` for `before` and
+`after` (PRR-052).
+
+A markup value is a string whose nearest member name, through arrays, is one of `choice`, `description`, `label`,
+`prose`, `remarks`, `text`, `title`, or `usage`. A `prop` `value` is not a markup value. An insert marker such as
+`{{insert:param,p1}}` names a param only in a markup value. A `#` reference counts in every string (PRR-053, PRR-038).
+
 ### Errors
 
 1. `OscalAccessError`: the document is not a profile.
 2. `OscalReferenceError`: the base URI is not an absolute URI, or an `href` cannot resolve.
 3. `OscalResolutionError`: the result, or the catalog that an imported profile resolves to, is not schema-valid. This
-   error also reports an import cycle, an `oscal-version` that is not `MAJOR.MINOR.PATCH`, and a major version that
-   differs from the active release. When a schema check fails, the `ValidationError` is the cause of the error.
+   error also reports an import cycle, an `oscal-version` whose major number differs from the active release (also for
+   a value that PRR-027 does not compare, such as `2.0.0-rc1`), and an imported document whose parse error carries the
+   version property of another major version (PRR-041). The last error has no cause and no context. When a schema check
+   fails, the `ValidationError` is the cause of the error.
 4. The classes of [reference resolution](reference-resolution.md) for each other import failure: `FileNotFoundError`,
-   `OscalReadError`, `OscalIntegrityError`, `OscalParseError`, and `OscalDocumentTypeMismatchError`.
+   `OscalReadError`, `OscalIntegrityError`, `OscalParseError`, and `OscalDocumentTypeMismatchError`. An imported
+   document whose parse error has a `version` with another major version gives `OscalResolutionError` instead of
+   `OscalParseError`.
 
 A cycle is a profile that imports itself, directly or through other profiles. The operation reports it before it calls
 the resolver for a URI that a profile on the import chain already holds, and after it reads a target with the `uuid`

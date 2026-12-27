@@ -22,7 +22,7 @@ prefixes:
     next: 6
   ERT:
     capability: error-tests
-    next: 6
+    next: 7
   FLC:
     capability: failure-locations
     next: 3
@@ -34,7 +34,7 @@ prefixes:
     next: 11
   PEE:
     capability: parse-error-entries
-    next: 3
+    next: 4
   PSL:
     capability: profile-operation-surface
     next: 7

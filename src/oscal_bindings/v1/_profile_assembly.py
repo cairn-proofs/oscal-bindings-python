@@ -33,17 +33,32 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-import oscal_bindings.v1 as _v1
 from oscal_bindings.v1._canonical_json import catalog_uuid
 from oscal_bindings.v1._errors import OscalResolutionError
 from oscal_bindings.v1._profile_import import Imported, Obj, keep_always, objects
+from oscal_bindings.v1._versions import active_release, differs_in_major
 from oscal_bindings.v1.models import Catalog
 
 if TYPE_CHECKING:
     from collections.abc import Container, Iterator
 
-_VERSION = re.compile(r"^([0-9]+)\.([0-9]+)\.([0-9]+)\Z")
+_COMPARABLE_VERSION = re.compile(
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z"
+)
 _INSERT_MARKER = re.compile(r"\{\{\s*insert\s*:\s*param\s*,\s*([^\s}]+?)\s*\}\}")
+#: The OSCAL member names whose strings are markup values (PRR-053).
+_MARKUP_KEYS = frozenset(
+    {
+        "choice",
+        "description",
+        "label",
+        "prose",
+        "remarks",
+        "text",
+        "title",
+        "usage",
+    }
+)
 # A catalog member that holds the objects of a `group`, and a `control`.
 _SKIPPED_KEYS = {
     "control": frozenset({"controls"}),
@@ -52,13 +67,26 @@ _SKIPPED_KEYS = {
 }
 
 
-def _parse_version(text: str) -> tuple[int, int, int] | None:
-    """Read `MAJOR.MINOR.PATCH`, or give `None` for any other text."""
-    match = _VERSION.match(text)
+def _comparable(text: str) -> tuple[str, str, str] | None:
+    """Read three ASCII-digit parts with no leading zero, or give None.
+
+    PRR-027 compares only this form. A milestone, a missing part, a leading
+    zero, or a non-ASCII digit takes no part in the result version.
+    """
+    match = _COMPARABLE_VERSION.match(text)
     if match is None:
         return None
     major, minor, patch = match.groups()
-    return int(major), int(minor), int(patch)
+    return major, minor, patch
+
+
+def _version_key(version: tuple[str, str, str]) -> tuple[tuple[int, str], ...]:
+    """Give the numeric order of a comparable version without ``int``.
+
+    The pattern allows no leading zero, so the longer digit string is the
+    larger number. This order stays correct above Python's int-string limit.
+    """
+    return tuple((len(part), part) for part in version)
 
 
 def build_metadata(
@@ -74,32 +102,35 @@ def build_metadata(
     document.
 
     Raises:
-        OscalResolutionError: An `oscal-version` is not `MAJOR.MINOR.PATCH`, or its
-            major version differs from the major version of the active release.
+        OscalResolutionError: An `oscal-version` has a major number that
+            differs from the active release, or the active release itself is
+            not comparable. A value that is not three ASCII-digit numbers with
+            no leading zero takes no part in the result version.
     """
-    active = _parse_version(_v1.__oscal_schema_version__)
+    release = active_release()
+    active = _comparable(release)
     if active is None:  # pragma: no cover - the tests pin the release literal
-        release = _v1.__oscal_schema_version__
         msg = f"the active release {release!r} is not MAJOR.MINOR.PATCH"
         raise OscalResolutionError(msg)
-    parsed: list[tuple[int, int, int]] = []
     for text in versions:
-        version = _parse_version(text)
-        if version is None:
-            msg = f"oscal-version {text!r} is not MAJOR.MINOR.PATCH"
+        if differs_in_major(text):
+            msg = (
+                "the major version of an oscal-version differs from the active release"
+            )
             raise OscalResolutionError(msg)
-        parsed.append(version)
-    if any(version[0] != active[0] for version in parsed):
-        msg = "the major version of an oscal-version differs from the active release"
-        raise OscalResolutionError(msg)
-    highest = min(max(parsed, default=active), active)
+    parsed = [
+        version for text in versions if (version := _comparable(text)) is not None
+    ]
+    highest = max(parsed, key=_version_key, default=active)
+    if _version_key(highest) > _version_key(active):
+        highest = active
     source = profile.get("metadata")
     source = source if isinstance(source, dict) else {}
     metadata: Obj = {
         "title": copy.deepcopy(source.get("title")),
         "last-modified": timestamp,
         "version": copy.deepcopy(source.get("version")),
-        "oscal-version": ".".join(str(part) for part in highest),
+        "oscal-version": ".".join(highest),
     }
     if base is not None:
         metadata["links"] = [{"href": base, "rel": "source-profile"}]
@@ -189,24 +220,29 @@ def _prunables(body: Obj) -> list[_Prunable]:
     return found
 
 
-def _strings(item: Obj, kind: str) -> list[str]:
-    """List each string of an object, without the members that start another root."""
-    skipped = _SKIPPED_KEYS[kind]
-    found: list[str] = []
+def _strings(item: Obj, kind: str) -> list[tuple[str, bool]]:
+    """List each string and whether its nearest member name holds markup.
 
-    def walk(value: Any) -> None:
+    Arrays keep the member name above them. A dict gives each child its own
+    name. Members that start another root stay out. PRR-053 makes a string a
+    markup value exactly when that nearest name is in ``_MARKUP_KEYS``.
+    """
+    skipped = _SKIPPED_KEYS[kind]
+    found: list[tuple[str, bool]] = []
+
+    def walk(value: Any, key: str) -> None:
         if isinstance(value, str):
-            found.append(value)
+            found.append((value, key in _MARKUP_KEYS))
         elif isinstance(value, list):
             for entry in value:
-                walk(entry)
+                walk(entry, key)
         elif isinstance(value, dict):
-            for child in value.values():
-                walk(child)
+            for child_key, child in value.items():
+                walk(child, child_key)
 
     for key, child in item.items():
         if key not in skipped:
-            walk(child)
+            walk(child, key)
     return found
 
 
@@ -281,19 +317,22 @@ def _root_items(
 
 def _named_by(
     text: str,
+    markup: bool,
     by_key: dict[str, list[_Prunable]],
     identifiers: set[str],
     lengths: list[int],
 ) -> Iterator[_Prunable]:
     """Yield each prunable object that a string names (PRR-038).
 
-    An insert marker names a param. A `#` names the objects with the longest
-    identifier of the result that follows it.
+    An insert marker names a param only in a markup value (PRR-053). A `#`
+    names the objects with the longest identifier of the result that follows
+    it, in each string.
     """
-    for marker in _INSERT_MARKER.finditer(text):
-        for prunable in by_key.get(marker.group(1), ()):
-            if prunable.is_param:
-                yield prunable
+    if markup:
+        for marker in _INSERT_MARKER.finditer(text):
+            for prunable in by_key.get(marker.group(1), ()):
+                if prunable.is_param:
+                    yield prunable
     at = text.find("#")
     while at >= 0:
         for length in lengths:
@@ -333,8 +372,8 @@ def _reachable(
         if id(item) in scanned:
             continue
         scanned.add(id(item))
-        for text in _strings(item, kind):
-            for prunable in _named_by(text, by_key, identifiers, lengths):
+        for text, markup in _strings(item, kind):
+            for prunable in _named_by(text, markup, by_key, identifiers, lengths):
                 mark(prunable)
     return used
 

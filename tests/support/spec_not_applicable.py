@@ -192,32 +192,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "The binding documents no limit on the bytes of a JSON input, so no "
         "byte limit applies to an invalid document."
     ),
-    "PRS-025.01": (
-        "KNOWN GAP: the binding reads no major number of a declared version. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRS-025.02": (
-        "KNOWN GAP: the binding reads no major number of a declared version, "
-        "so it does not distinguish a value that has none. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRS-025.03": (
-        "KNOWN GAP: the binding does not read the declared version of the "
-        "document metadata, so a revisions entry cannot change it. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRS-026.06": (
-        "KNOWN GAP: the binding does not read the declared version, so it does "
-        "not distinguish a revisions entry of another major version from the "
-        "declared version. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRS-027.06": (
-        "KNOWN GAP: the binding has no version property to withhold from a "
-        "limit error. #147 adds the property and the check that a limit error "
-        "does not carry it. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
     # -- element-validation -------------------------------------------------------
     "ELV-004.01": (
         "The scenario starts from a binding that documents a failure limit for element "
@@ -243,35 +217,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "binding takes each canonical name from the manifest (GEN-005.02)."
     ),
     # -- profile-resolution -------------------------------------------------------
-    "PRR-027.05": (
-        "KNOWN GAP: the binding rejects a version that is not "
-        "`MAJOR.MINOR.PATCH` before it chooses the result version, so a "
-        "profile value of `abc` gives a resolution error, not the active "
-        "release. https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRR-027.06": (
-        "KNOWN GAP: the binding rejects a version part with a leading zero, so "
-        "it does not keep the profile version as the result version. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRR-041.03": (
-        "KNOWN GAP: the format check of the binding raises before the major "
-        "comparison for `2.0.0-rc1`, so the major-version rule does not give "
-        "the resolution error. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRR-041.05": (
-        "KNOWN GAP: the major-version check of the binding gives a resolution "
-        "error to an imported document of another major version that parsed, "
-        "and no test covers the limit case. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRR-053.01": (
-        "KNOWN GAP: the binding reads an insert marker in any string value, "
-        "including the value of a prop, and does not limit a markup value to a "
-        "markup member. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
     # -- reference-resolution -----------------------------------------------------
     "REF-006.06": (
         "The corpus cases of this scenario apply to a binding without YAML, and "

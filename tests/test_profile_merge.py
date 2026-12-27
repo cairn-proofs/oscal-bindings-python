@@ -239,6 +239,143 @@ def test_prr_015_a_nested_custom_group_merges_with_its_included_group() -> None:
     assert ids(outer["groups"][0]["controls"]) == ["top", "ac-1", "ac-2", "au-1"]
 
 
+def test_prr_032_03_two_included_groups_with_the_id_both_contribute() -> None:
+    """PRR-032.03: the last title wins, the last class stays, props append."""
+    first = catalog(
+        groups=[
+            group(
+                "g1",
+                title="S1",
+                **{"class": "c1"},
+                props=[{"name": "p-a", "value": "a"}],
+                controls=[control("ac-1")],
+            )
+        ]
+    )
+    second = catalog(
+        groups=[
+            group(
+                "g1",
+                title="S2",
+                props=[{"name": "p-b", "value": "b"}],
+                controls=[control("ac-2")],
+            )
+        ]
+    )
+    document = profile(
+        include_all("https://example.org/a.json"),
+        include_all("https://example.org/b.json"),
+        merge={
+            "custom": {
+                "groups": [
+                    {
+                        "id": "g1",
+                        "title": "Custom",
+                        "props": [{"name": "p-c", "value": "c"}],
+                    }
+                ]
+            }
+        },
+    )
+    result = resolve(document, recorder(a=first, b=second), parsed=False)
+
+    (merged,) = result["groups"]
+    assert merged["title"] == "S2"
+    assert merged["class"] == "c1"
+    assert [prop["name"] for prop in merged["props"]] == ["p-c", "p-a", "p-b"]
+
+
+def test_prr_032_each_copied_array_and_each_same_source_group_contributes() -> None:
+    """PRR-032.03: each array of each matching group appends in order."""
+    first = group(
+        "g1",
+        title="S1",
+        params=[{"id": "p-a"}],
+        props=[{"name": "marking", "value": "a"}],
+        links=[{"href": "https://example.org/a", "rel": "reference"}],
+        parts=[{"id": "part-a", "name": "item"}],
+        controls=[control("ac-1")],
+    )
+    second = group(
+        "g1",
+        title="S2",
+        params=[{"id": "p-b"}],
+        props=[{"name": "sort-id", "value": "b"}],
+        links=[{"href": "https://example.org/b", "rel": "reference"}],
+        parts=[{"id": "part-b", "name": "item"}],
+        controls=[control("ac-2")],
+    )
+    source = catalog(groups=[first, second])
+    document = profile(
+        include_all(),
+        merge={
+            "custom": {
+                "groups": [
+                    {
+                        "id": "g1",
+                        "title": "Custom",
+                        "params": [{"id": "p-c"}],
+                        "props": [{"name": "label", "value": "c"}],
+                        "links": [
+                            {"href": "https://example.org/c", "rel": "reference"}
+                        ],
+                        "parts": [{"id": "part-c", "name": "item"}],
+                    }
+                ]
+            }
+        },
+    )
+    result = resolve(document, recorder(c=source), parsed=False)
+
+    (merged,) = result["groups"]
+    assert merged["title"] == "S2"
+    assert ids(merged["params"]) == ["p-c", "p-a", "p-b"]
+    assert [prop["name"] for prop in merged["props"]] == [
+        "label",
+        "marking",
+        "sort-id",
+    ]
+    assert [link["href"] for link in merged["links"]] == [
+        "https://example.org/c",
+        "https://example.org/a",
+        "https://example.org/b",
+    ]
+    assert [part["id"] for part in merged["parts"]] == [
+        "part-c",
+        "part-a",
+        "part-b",
+    ]
+
+
+def test_prr_032_an_excluded_group_of_the_id_does_not_contribute() -> None:
+    """PRR-032: a same-id group with no included control is not copied."""
+    source = catalog(
+        groups=[
+            group(
+                "g1",
+                title="Included",
+                props=[{"name": "included", "value": "yes"}],
+                controls=[control("ac-1")],
+            ),
+            group(
+                "g1",
+                title="Excluded",
+                props=[{"name": "excluded", "value": "no"}],
+                controls=[control("zz-1")],
+            ),
+        ]
+    )
+    document = profile(
+        include("ac-1"),
+        merge={"custom": {"groups": [{"id": "g1", "title": "Custom"}]}},
+    )
+    result = resolve(document, recorder(c=source))
+
+    (merged,) = result["groups"]
+    assert merged["title"] == "Included"
+    assert [prop["name"] for prop in merged["props"]] == ["included"]
+
+
 def test_prr_016_insert_controls_selects_only_included_controls() -> None:
     merge = {
         "custom": {

@@ -53,6 +53,7 @@ from yaml.events import (
 )
 
 from oscal_bindings.v1._locations import normalized_path
+from oscal_bindings.v1._versions import declared_in_document
 from oscal_bindings.v1.extensions.yaml_io import (
     ALIAS_CHAR_LIMIT,
     ALIAS_NODE_LIMIT,
@@ -62,9 +63,11 @@ from oscal_bindings.v1.models import OscalDocument
 from oscal_bindings.v1.parser import (
     JSON_DIGIT_LIMIT,
     JSON_DIGIT_LIMIT_MSG,
+    OscalDeclaredVersion,
     OscalParseError,
     _parse_json,
     _read_oscal_file,
+    _version_property,
 )
 
 if TYPE_CHECKING:
@@ -805,21 +808,26 @@ def _convert(data: str | bytes) -> tuple[str, list[dict[str, Any]]]:
 
 
 def _failure(
-    yaml_entries: list[dict[str, Any]], schema_entries: list[Any]
+    yaml_entries: list[dict[str, Any]],
+    schema_entries: list[Any],
+    *,
+    version: OscalDeclaredVersion | None = None,
 ) -> OscalParseError:
     """Merge the YAML entries with the schema entries of the JSON step.
 
     The stand-in at each failed scalar satisfies the schema, so the JSON step
     reports no entry for it and the two lists never overlap. The YAML entries
     come first, in document order. Both kinds of entry hold a Normalized Path
-    in ``location``.
+    in ``location``. ``version`` is the version property of the JSON step when
+    PRS-027 gives it, or the property of the valid derived JSON text.
     """
     errors = [*yaml_entries, *schema_entries]
     if len(errors) == 1:
-        return OscalParseError(errors[0]["msg"], errors=errors)
+        return OscalParseError(errors[0]["msg"], errors=errors, version=version)
     return OscalParseError(
         f"Failed to parse OSCAL document: {len(errors)} validation error(s)",
         errors=errors,
+        version=version,
     )
 
 
@@ -845,14 +853,20 @@ def parse_oscal_yaml(
             text, check_duplicate_keys=False, check_constraints=check_constraints
         )
     schema_entries: list[Any] = []
+    version: OscalDeclaredVersion | None = None
     try:
-        _parse_json(text, check_duplicate_keys=False, check_constraints=False)
+        parsed = _parse_json(text, check_duplicate_keys=False, check_constraints=False)
     except OscalParseError as exc:
         if exc.limit is not None:
             raise
         schema_entries = exc.errors
+        version = exc.version
+    else:
+        # The scalar stand-ins give a valid JSON text. The declared version of
+        # that text is the one of the YAML input (YML-005).
+        version = _version_property(declared_in_document(parsed))
     # Raised outside the handler: the error holds no copy of the input.
-    raise _failure(bad, schema_entries)
+    raise _failure(bad, schema_entries, version=version)
 
 
 def parse_oscal_yaml_file(path: Path) -> OscalDocument:

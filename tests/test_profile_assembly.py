@@ -40,9 +40,11 @@ from support.profiles import (
     recorder,
     resolve,
 )
+from support.spec_artifact import schema_path
 
 import oscal_bindings as ob
 from oscal_bindings import v1
+from oscal_bindings.v1 import _profile_assembly
 
 R1 = "00000000-0000-4000-8000-0000000000e1"
 R2 = "00000000-0000-4000-8000-0000000000e2"
@@ -53,9 +55,11 @@ def _links(*uuids: str) -> list[dict[str, str]]:
     return [{"href": f"#{item}", "rel": "reference"} for item in uuids]
 
 
-def _one(version: str, imported: str = "1.2.3", **members: Any) -> dict[str, Any]:
+def _one(
+    version: str, imported: str = "1.2.3", *, parsed: bool = True, **members: Any
+) -> dict[str, Any]:
     document = profile(include_all(), oscal_version=version, **members)
-    return resolve(document, recorder(c=catalog(oscal_version=imported)))
+    return resolve(document, recorder(c=catalog(oscal_version=imported)), parsed=parsed)
 
 
 # --- the oscal-version -----------------------------------------------------------
@@ -84,10 +88,34 @@ def test_prr_027_the_comparison_reads_each_part_as_a_number() -> None:
     assert _one("1.0.9", "1.0.10")["metadata"]["oscal-version"] == "1.0.10"
 
 
-@pytest.mark.parametrize("bad", ["1.0.0-rc2", "1.2", "1.2.3.4", "1.2.x", "v1.2.3"])
-def test_prr_027_a_version_that_is_not_numeric_is_a_resolution_error(bad: str) -> None:
+@pytest.mark.parametrize(
+    "skipped",
+    ["1.0.0-rc2", "1.2", "1.2.3.4", "1.2.x", "v1.2.3", "١.2.3"],  # noqa: RUF001
+)
+@pytest.mark.spec("PRR-027.04")
+def test_prr_027_a_version_that_is_not_comparable_is_skipped(skipped: str) -> None:
+    assert _one("1.2.3", skipped)["metadata"]["oscal-version"] == "1.2.3"
+
+
+@pytest.mark.spec("PRR-027.05")
+def test_prr_027_no_comparable_value_gives_the_active_release() -> None:
+    assert _one("abc", "1.0.0-rc2")["metadata"]["oscal-version"] == "1.2.3"
+
+
+def test_prr_027_a_huge_comparable_version_does_not_call_int() -> None:
+    """D8: numeric order and the cap stay above the int-string limit."""
+    assert _one("1.2.3", "1.2." + "9" * 5000)["metadata"]["oscal-version"] == ("1.2.3")
+
+
+@pytest.mark.spec("PRR-027.06")
+def test_prr_027_a_part_with_a_leading_zero_is_not_comparable() -> None:
+    assert _one("1.1.0", "1.02.0")["metadata"]["oscal-version"] == "1.1.0"
+
+
+@pytest.mark.spec("PRR-041.03")
+def test_prr_041_a_non_comparable_value_of_another_major_is_an_error() -> None:
     with pytest.raises(ob.OscalResolutionError):
-        _one("1.2.3", bad)
+        _one("2.0.0-rc1", parsed=False)
 
 
 @pytest.mark.parametrize(
@@ -98,7 +126,7 @@ def test_prr_041_a_major_version_that_differs_is_a_resolution_error(
     own: str, imported: str
 ) -> None:
     with pytest.raises(ob.OscalResolutionError):
-        _one(own, imported)
+        _one(own, imported, parsed=False)
 
 
 def test_prr_027_the_active_release_is_read_at_call_time(
@@ -109,7 +137,7 @@ def test_prr_027_the_active_release_is_read_at_call_time(
     assert _one("1.0.0", "1.0.5")["metadata"]["oscal-version"] == "1.0.5"
     monkeypatch.setattr(v1, "__oscal_schema_version__", "2.0.0")
     with pytest.raises(ob.OscalResolutionError):
-        _one("1.0.0", "1.0.0")
+        _one("1.0.0", "1.0.0", parsed=False)
 
 
 # --- the metadata ----------------------------------------------------------------
@@ -311,6 +339,99 @@ def test_prr_030_keep_always_params_and_resources_stay() -> None:
     result = _pruned(source)
     assert ids(result["params"]) == ["p1"]
     assert _titles(result) == ["R"]
+
+
+_MARKUP_DEFINITIONS = frozenset({"MarkupLineDatatype", "MarkupMultilineDatatype"})
+
+
+def _is_markup_schema(
+    schema: Any, definitions: dict[str, Any], seen: frozenset[str] = frozenset()
+) -> bool:
+    """Return whether a property schema resolves to a markup value."""
+    if not isinstance(schema, dict):
+        return False
+    reference = schema.get("$ref")
+    if isinstance(reference, str) and reference.startswith("#/definitions/"):
+        name = reference.removeprefix("#/definitions/")
+        if name in _MARKUP_DEFINITIONS:
+            return True
+        if name in seen:
+            return False
+        return _is_markup_schema(definitions.get(name), definitions, seen | {name})
+    if schema.get("type") == "array":
+        return _is_markup_schema(schema.get("items"), definitions, seen)
+    return any(
+        _is_markup_schema(child, definitions, seen)
+        for key in ("allOf", "anyOf", "oneOf")
+        for child in schema.get(key, [])
+    )
+
+
+def _member_schema_kinds() -> dict[str, set[bool]]:
+    """Map each member name of the catalog schema to its markup verdicts."""
+    path = schema_path().with_name("oscal_catalog_schema.json")
+    schema = json.loads(path.read_text(encoding="utf-8"))
+    definitions = schema.get("definitions", {})
+    found: dict[str, set[bool]] = {}
+
+    def walk(node: Any) -> None:
+        if isinstance(node, list):
+            for entry in node:
+                walk(entry)
+            return
+        if not isinstance(node, dict):
+            return
+        properties = node.get("properties")
+        if isinstance(properties, dict):
+            for name, child in properties.items():
+                found.setdefault(name, set()).add(_is_markup_schema(child, definitions))
+        for key, child in node.items():
+            if key != "properties":
+                walk(child)
+
+    walk(schema)
+    return found
+
+
+@pytest.mark.spec("PRR-053.01")
+def test_prr_053_01_a_markup_value_uses_one_of_the_eight_member_names() -> None:
+    """PRR-053.01: prose is markup, and a prop value is not."""
+    item = control(
+        "c1",
+        parts=[{"name": "statement", "prose": "A"}],
+        props=[{"name": "p", "value": "B"}],
+    )
+    pairs = [
+        (text, markup)
+        for text, markup in _profile_assembly._strings(item, "control")  # noqa: SLF001
+        if text in {"A", "B"}
+    ]
+    assert pairs == [("A", True), ("B", False)]
+
+
+def test_prr_053_the_catalog_schema_defines_the_markup_member_names() -> None:
+    """The eight markup names come from the pinned catalog schema."""
+    kinds = _member_schema_kinds()
+    markup_names = {name for name, verdicts in kinds.items() if True in verdicts}
+    other_names = {name for name, verdicts in kinds.items() if False in verdicts}
+
+    assert markup_names == set(_profile_assembly._MARKUP_KEYS)  # noqa: SLF001
+    assert markup_names.isdisjoint(other_names)
+
+
+@pytest.mark.spec("PRR-038.04")
+def test_prr_038_04_a_marker_in_a_prop_value_does_not_keep_a_param() -> None:
+    """PRR-038.04: a prop value is not markup, so its marker names nothing."""
+    source = catalog(
+        params=[{"id": "p1"}],
+        controls=[
+            control(
+                "ac-1",
+                props=[{"name": "marker", "value": "{{insert:param,p1}}"}],
+            )
+        ],
+    )
+    assert "params" not in _pruned(source)
 
 
 def test_prr_038_an_insert_marker_names_a_param_with_optional_whitespace() -> None:

@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, ClassVar, Self, TypeVar
+from typing import Any, ClassVar, NamedTuple, Self, TypeVar
 
 from pydantic import ValidationError
 
@@ -37,6 +37,13 @@ from oscal_bindings.v1._constraints import (
     json_load,
 )
 from oscal_bindings.v1._locations import locate_entries, normalized_path
+from oscal_bindings.v1._versions import (
+    active_release,
+    declared_in_document,
+    declared_in_text,
+    differs_in_major,
+    major_digits,
+)
 from oscal_bindings.v1.models import (
     AssessmentPlanDocument,
     AssessmentResultsDocument,
@@ -74,6 +81,19 @@ class _OmittedInput:
         return (_OmittedInput, ())
 
 
+class OscalDeclaredVersion(NamedTuple):
+    """The declared version of a document and the active OSCAL release.
+
+    A parse error carries this pair in `OscalParseError.version` when PRS-027
+    applies. ``declared`` is the text of ``metadata/oscal-version``; ``release``
+    is the release of the active schema. The tuple is immutable and compares by
+    value.
+    """
+
+    declared: str
+    release: str
+
+
 class OscalParseError(Exception):
     """Raised when an OSCAL document cannot be parsed or validated.
 
@@ -82,6 +102,11 @@ class OscalParseError(Exception):
     ``yaml_alias_characters``, ``yaml_depth``, and ``yaml_line_break_placeholders``.
     For each other parse error, ``limit`` is ``None``. Test an ``OscalParseError``
     with ``error.limit is not None``.
+
+    ``version`` is an `OscalDeclaredVersion` when PRS-027 gives the error the
+    version property, and ``None`` for each other parse error. Test it with
+    ``error.version is not None``. For an error of any class, use
+    ``getattr(error, "version", None) is not None``.
 
     ``errors`` holds the structured entries. Each has the keys ``type``,
     ``location``, ``msg``, and ``input``. An entry for a constraint failure
@@ -126,10 +151,12 @@ class OscalParseError(Exception):
         errors: list[Any] | None = None,
         *,
         limit: str | None = None,
+        version: OscalDeclaredVersion | None = None,
     ) -> None:
         super().__init__(message)
         self.errors = errors or []
         self.limit = limit
+        self.version = version
 
 
 class OscalDocumentTypeMismatchError(OscalParseError):
@@ -246,7 +273,9 @@ class _DuplicateKeyError(Exception):
     """Internal signal of `_no_pairs`; never leaves `_duplicate_key_failure`."""
 
 
-def _duplicate_key_failure(data: str | bytes) -> str | None:
+def _duplicate_key_failure(
+    data: str | bytes, *, encoding: str = "latin-1"
+) -> str | None:
     """Return the message of the duplicate-key failure of ``data``, or None.
 
     Call it only on input that validation accepted. The scanner of ``json``
@@ -258,13 +287,14 @@ def _duplicate_key_failure(data: str | bytes) -> str | None:
     effect on it. A failure of the scan itself is a failure too, so the check
     fails closed (design D1). The function never raises.
 
-    A ``bytes`` input is decoded as Latin-1, not UTF-8: the text then has one
-    byte for each character, which halves its size and speeds the scan. The
-    keys of a document that the schema accepts are field aliases, which are
-    ASCII, and Latin-1 keeps ASCII as it is. A key with another character
-    belongs to a document that fails the schema, and its verdict is not used.
+    A ``bytes`` input is decoded as ``encoding``. The accepted-document path
+    uses Latin-1: the text then has one byte for each character, which halves
+    its size and speeds the scan. The version-property path uses UTF-8, because
+    it tests the keys of an input that failed the schema, where a non-ASCII key
+    can matter. The keys of a document that the schema accepts are field
+    aliases, which are ASCII, and Latin-1 keeps ASCII as it is.
     """
-    text = data.decode("latin-1") if isinstance(data, bytes) else data
+    text = data.decode(encoding) if isinstance(data, bytes) else data
     try:
         json.loads(
             text,
@@ -313,6 +343,68 @@ def _constraint_entries(failures: list[Failure]) -> list[dict[str, Any]]:
     ]
 
 
+def _version_property(
+    declared: tuple[str, str] | None,
+) -> OscalDeclaredVersion | None:
+    """Return the version property for a declared version, or None.
+
+    PRS-027 gives the property when the input has a declared version and its
+    text differs from the active release. The caller removes the property for
+    the paths that PRS-027 excludes, such as a limit or a duplicate key.
+    """
+    if declared is None:
+        return None
+    release = active_release()
+    if declared[1] == release:
+        return None
+    return OscalDeclaredVersion(declared[1], release)
+
+
+def _version_entry(root_key: str, declared: str) -> dict[str, Any]:
+    """Build the PEE-003 entry for a declared version of another major."""
+    release = active_release()
+    return {
+        "type": "oscal_version_major",
+        "location": normalized_path((root_key, "metadata", "oscal-version")),
+        "msg": (
+            f"oscal-version {declared!r} has the major version "
+            f"{major_digits(declared)}, and the active release {release!r} has "
+            f"the major version {major_digits(release)}"
+        ),
+        "input": declared,
+    }
+
+
+def _schema_failure_version(
+    data: str | bytes,
+    errors: list[Any],
+    *,
+    check_duplicate_keys: bool,
+) -> OscalDeclaredVersion | None:
+    """Set the version entry and return the version of a schema failure.
+
+    The probe runs only when the JSON parser accepted the text. A duplicate key
+    suppresses the property, but the version entry stays with the other schema
+    faults. A version entry is not added when an entry already names the same
+    value, as a failure of the ``oscal-version`` pattern does (PRS-021).
+    """
+    if any(entry.get("type") == "json_invalid" for entry in errors):
+        return None
+    declared = declared_in_text(data)
+    version = _version_property(declared)
+    if (
+        version is not None
+        and check_duplicate_keys
+        and _duplicate_key_failure(data, encoding="utf-8") is not None
+    ):
+        version = None
+    if declared is not None and differs_in_major(declared[1]):
+        version_entry = _version_entry(*declared)
+        if all(entry.get("location") != version_entry["location"] for entry in errors):
+            errors.append(version_entry)
+    return version
+
+
 def _parse_json(
     data: str | bytes, *, check_duplicate_keys: bool, check_constraints: bool = True
 ) -> OscalDocument:
@@ -326,6 +418,7 @@ def _parse_json(
     """
     limit: dict[str, Any] | None = None
     errors: list[Any] = []
+    version: OscalDeclaredVersion | None = None
     try:
         doc = OscalDocument.model_validate_json(data)
     except ValidationError as e:
@@ -340,6 +433,12 @@ def _parse_json(
                     )
                 )
             )
+            # PRS-025 and PRS-027 read the declared version only when the
+            # JSON parser itself accepted the text. json_invalid covers a
+            # syntax fault and a lone surrogate.
+            version = _schema_failure_version(
+                data, errors, check_duplicate_keys=check_duplicate_keys
+            )
     except ValueError as e:
         raise OscalParseError(f"Invalid JSON: {e}") from e
     else:
@@ -347,11 +446,19 @@ def _parse_json(
         # and a rejected one keeps its own error (design D1).
         if check_duplicate_keys:
             _reject_duplicate_keys(data)
-        # A document that the schema accepts can still fail a constraint.
-        failures = _constraint_failures(data) if check_constraints else []
-        if not failures:
-            return doc
-        errors = _constraint_entries(failures)
+        declared = declared_in_document(doc)
+        version = _version_property(declared)
+        # PRS-026 follows the duplicate-key scan and precedes the constraint
+        # manifest: a document that fails the schema gets no constraint result
+        # (CNS-017).
+        if declared is not None and differs_in_major(declared[1]):
+            errors = [_version_entry(*declared)]
+        else:
+            # A document that the schema accepts can still fail a constraint.
+            failures = _constraint_failures(data) if check_constraints else []
+            if not failures:
+                return doc
+            errors = _constraint_entries(failures)
     # Raised outside the handler, so that neither __cause__ nor __context__
     # holds the ValidationError and its copy of the input.
     if limit is not None:
@@ -361,6 +468,7 @@ def _parse_json(
     raise OscalParseError(
         f"Failed to parse OSCAL document: {len(errors)} validation error(s)",
         errors=errors,
+        version=version,
     )
 
 
@@ -378,14 +486,17 @@ def parse_oscal(data: str | bytes) -> OscalDocument:
 
     Raises:
         OscalParseError: If the input is not valid JSON, contains
-            invalid UTF-8 bytes, does not conform to the OSCAL schema,
+            invalid UTF-8 bytes, does not conform to the OSCAL schema, declares
+            an OSCAL major version other than the active one (PRS-026),
             exceeds the JSON depth limit or the JSON digit limit, has an
             object with two members of the same key, or conforms to the schema
             and fails the constraint manifest (a rule that the schema cannot
             state, such as the length of a hash value). A document with a schema
             fault or a limit fault gets that error, not the duplicate-key error
             and no constraint failure. A constraint failure gives one entry for
-            each failure, with the ``id`` of its manifest entry.
+            each failure, with the ``id`` of its manifest entry. ``version``
+            holds the declared version and the active release under the
+            conditions of PRS-027; otherwise it is ``None``.
     """
     return _parse_json(data, check_duplicate_keys=True)
 
@@ -460,12 +571,18 @@ def validate_oscal(data: str | bytes) -> bool:
 
     Returns:
         True if the document is valid, False otherwise. An object with two
-        members of the same key makes the document invalid, and so does a
-        failure of the constraint manifest (see `parse_oscal`).
+        members of the same key makes the document invalid. A declared OSCAL
+        major version other than the active one is invalid (PRS-026), while a
+        declared version with no major number is not. A failure of the
+        constraint manifest also makes the document invalid (see
+        `parse_oscal`).
     """
     try:
-        OscalDocument.model_validate_json(data)
+        doc = OscalDocument.model_validate_json(data)
         _reject_duplicate_keys(data)
+        declared = declared_in_document(doc)
+        if declared is not None and differs_in_major(declared[1]):
+            return False
         return not _constraint_failures(data)
     except (ValidationError, ValueError, OscalParseError):
         return False
@@ -486,7 +603,10 @@ def _narrow_document(doc: OscalDocument, wrapper: type[_W], expected: str) -> _W
     """
     root = doc.root
     if not isinstance(root, wrapper):
-        raise OscalDocumentTypeMismatchError(f"Document is not {expected}")
+        raise OscalDocumentTypeMismatchError(
+            f"Document is not {expected}",
+            version=_version_property(declared_in_document(doc)),
+        )
     return root
 
 

@@ -36,6 +36,16 @@ json.dumps(e.errors, default=repr)
 
 An entry for a [resource limit](limits.md) has `input` `None`.
 
+## The declared OSCAL version
+
+The declared version is `metadata.oscal-version` of the one document that the root keys name, when that value is a string. A `revisions` entry does not supply it. The major number is the integer of the leading ASCII digits, so `1.0.0-rc2` has major 1 and `abc` has none.
+
+A declared major number other than the major of the active release is a parse error. Its entry has the `type` `oscal_version_major`, the `location` `$['<document>']['metadata']['oscal-version']`, and the `input` of the declared text. It also appears with other schema faults. When another entry already names that location, such as a failure of the version pattern, that entry is the one entry of the value. A value with no major number is accepted, and `validate_oscal` returns `False` only when the major number differs.
+
+`OscalParseError.version` holds the version property. It is an `OscalDeclaredVersion` with the members `declared` and `release` when the input is JSON text with no duplicate key and no lone surrogate, the declared version is not the text of the active release, and the error identifies no limit. Each other parse error has `version` `None`. Test it with `error.version is not None`. For an error of any class, use `getattr(error, "version", None) is not None`.
+
+**Breaking change:** earlier releases accepted a document whose declared major version differed from the active release. All parse operations now raise `OscalParseError` for it, and `validate_oscal` returns `False`.
+
 ## Constraint failures
 
 A document can conform to the OSCAL JSON Schema and still break a rule that the schema cannot state, for example a SHA-256 hash value of 63 digits, or a control property with a name that OSCAL does not define. The binding checks these rules with the constraint manifest of the pinned spec artifact, after the schema check succeeds. The manifest ships in the package, so the check needs no network and no other file.
@@ -90,7 +100,7 @@ The resolution operations use three more categories. Each one has no parent cate
 
 1. `OscalReferenceError`: a reference error. `resolve_import` and `resolve_document_link` raise it for an invalid base URI, a relative reference with no base URI, a resource with no readable candidate, or a `base64` value that is not canonical RFC 4648. `resolve_import` also raises it when the reference does not name a supported import `href`. `check_remote_constraints` raises it for an invalid base URI in both modes, and for a relative link with no base URI in strict mode.
 2. `OscalIntegrityError`: an integrity error. `resolve_import`, `resolve_document_link`, and `check_remote_constraints` in strict mode raise it when a supported hash does not match the content of an `rlink`.
-3. `OscalResolutionError`: a resolution error. `resolve_profile` raises it for an import cycle, a result that is not schema-valid, and an `oscal-version` that is not `MAJOR.MINOR.PATCH` or whose major version differs from the active release (see [Profile resolution](profile-resolution.md#errors)).
+3. `OscalResolutionError`: a resolution error. `resolve_profile` raises it for an import cycle, a result that is not schema-valid, an `oscal-version` whose major number differs from the active release (also when the value is not comparable, such as `2.0.0-rc1`), or an imported document whose parse error carries the version property of another major version (see [Profile resolution](profile-resolution.md#errors)). A value that is not three ASCII-digit numbers with no leading zero is skipped for the result version, not an error by itself.
 
 The link operations raise `OscalAccessError` for a location that is not a link of the required kind. `resolve_link` reads no target and raises neither `OscalReferenceError` nor `OscalIntegrityError`. `check_remote_constraints` raises `OscalDocumentTypeMismatchError` in strict mode when a target is not a system security plan.
 

@@ -75,8 +75,8 @@ get_supported_element_types() -> list[str]     # sorted kebab-case names
 
 - Document wrappers: `OscalDocument`, `CatalogDocument`, `ProfileDocument`, `ComponentDefinitionDocument`, `SystemSecurityPlanDocument`, `AssessmentPlanDocument`, `AssessmentResultsDocument`, `PlanOfActionAndMilestonesDocument`, `MappingCollectionDocument`
 - Unions: `OscalBody`, `OscalWrapper`
-- Result/support types: `ElementValidationResult`, `ElementValidationError`, `DocumentId`
-- Exceptions: `OscalParseError` (has `.errors`), `OscalAccessError`
+- Result/support types: `ElementValidationResult`, `ElementValidationError`, `DocumentId`, `OscalDeclaredVersion` (`declared`, `release`)
+- Exceptions: `OscalParseError` (has `.errors`, `.limit`, and `.version`), `OscalAccessError`
 - Metadata: `__oscal_schema_version__` (a string, deliberately not in `__all__`)
 - Plus everything from the generated models via `from oscal_bindings.v1.models import *`
 

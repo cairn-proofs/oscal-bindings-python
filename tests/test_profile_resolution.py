@@ -211,6 +211,81 @@ def test_psl_006_a_target_that_is_not_a_catalog_or_a_profile() -> None:
         resolve(profile(include_all()), recorder(c=other))
 
 
+def test_an_imported_catalog_with_a_5000_digit_major_is_a_resolution_error() -> None:
+    """An imported major number over Python's int limit gives no ValueError."""
+    declared = "1" * 5000 + ".0.0"
+    resolver = recorder(c=catalog(oscal_version=declared))
+    with pytest.raises(ob.OscalResolutionError):
+        resolve(profile(include_all()), resolver)
+
+
+def test_psl_006_05_and_ert_006_05_a_schema_fault_of_another_major() -> None:
+    """PSL-006.05 and ERT-006.05: the import gets a resolution error alone."""
+    imported = catalog(oscal_version="2.0.0", unknown_member=True)
+    with pytest.raises(ob.OscalResolutionError) as info:
+        resolve(profile(include_all()), recorder(c=imported))
+
+    error = info.value
+    assert not isinstance(error, ob.OscalParseError)
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert getattr(error, "version", None) is None
+
+
+@pytest.mark.spec("PRR-041.05")
+def test_prr_041_05_a_limit_of_an_import_stays_a_parse_error() -> None:
+    """PRR-041.05: a limit identifies the parse error, not the version rule."""
+    nested: Any = 1
+    for _ in range(250):
+        nested = [nested]
+    imported = catalog(oscal_version="2.0.0", unknown_member=nested)
+    with pytest.raises(ob.OscalParseError) as info:
+        resolve(profile(include_all()), recorder(c=imported))
+
+    assert info.value.limit == "json_depth"
+    assert info.value.version is None
+
+
+def test_prr_041_same_major_schema_fault_stays_a_parse_error() -> None:
+    """D7: only a version of another major becomes a resolution error."""
+    imported = catalog(oscal_version="1.2.2", unknown_member=True)
+    with pytest.raises(ob.OscalParseError) as info:
+        resolve(profile(include_all()), recorder(c=imported))
+
+    assert not isinstance(info.value, ob.OscalResolutionError)
+    assert info.value.version == ob.OscalDeclaredVersion("1.2.2", "1.2.3")
+
+
+def test_prr_041_a_duplicate_key_stays_a_parse_error() -> None:
+    """PRR-041: a PRS-020 duplicate key is not converted."""
+    imported = catalog(oscal_version="2.0.0")
+    text = json.dumps(imported)
+    uuid = imported["catalog"]["uuid"]
+    needle = f'"uuid": "{uuid}",'
+    text = text.replace(needle, f"{needle} {needle}", 1)
+    resolver = recorder()
+    resolver.table["https://example.org/c.json"] = text.encode()
+    with pytest.raises(ob.OscalParseError) as info:
+        resolve(profile(include_all()), resolver)
+
+    assert not isinstance(info.value, ob.OscalResolutionError)
+    assert info.value.version is None
+    assert "same key" in str(info.value)
+
+
+def test_prr_041_a_lone_surrogate_stays_a_parse_error() -> None:
+    """PRR-041: a PRS-023 lone surrogate is not converted."""
+    imported = catalog(oscal_version="2.0.0")
+    imported["catalog"]["metadata"]["title"] = "\ud800"
+    resolver = recorder()
+    resolver.table["https://example.org/c.json"] = json.dumps(imported).encode()
+    with pytest.raises(ob.OscalParseError) as info:
+        resolve(profile(include_all()), resolver)
+
+    assert not isinstance(info.value, ob.OscalResolutionError)
+    assert info.value.version is None
+
+
 # --- PRR-003, PRR-031, PRR-040, PRR-042: the chain ------------------------------
 
 

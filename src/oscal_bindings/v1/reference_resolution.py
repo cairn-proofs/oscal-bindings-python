@@ -43,6 +43,7 @@ from oscal_bindings.v1._constraints import index_has_key_locations
 from oscal_bindings.v1._datatypes import OscalUriReference
 from oscal_bindings.v1._errors import OscalIntegrityError, OscalReferenceError
 from oscal_bindings.v1._jsonpath import INDEX, NAME, QueryError, compile_root_query
+from oscal_bindings.v1._versions import declared_in_document
 from oscal_bindings.v1.extensions.document import OscalAccessError
 from oscal_bindings.v1.models import (
     AssessmentPlanDocument,
@@ -71,6 +72,7 @@ from oscal_bindings.v1.parser import (
     OscalDocumentTypeMismatchError,
     OscalReadError,
     _parse_json,
+    _version_property,
     parse_oscal,
 )
 
@@ -546,7 +548,9 @@ def _check_target(document: OscalDocument, allowed: _TargetTypes) -> None:
     else:
         expected = ", ".join(names[:-1]) + " or " + names[-1]
     msg = f"Document is not {expected}; got {type(document.root).__name__}"
-    raise OscalDocumentTypeMismatchError(msg)
+    raise OscalDocumentTypeMismatchError(
+        msg, version=_version_property(declared_in_document(document))
+    )
 
 
 def _find_fragment_resource(

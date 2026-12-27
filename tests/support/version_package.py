@@ -57,6 +57,7 @@ PUBLISHED_ALL = frozenset(
         "OscalBody",
         "OscalBuilderError",
         "OscalDateTime",
+        "OscalDeclaredVersion",
         "OscalDoc",
         "OscalDocument",
         "OscalDocumentTypeMismatchError",
