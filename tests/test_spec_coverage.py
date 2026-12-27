@@ -234,6 +234,25 @@ class TestTheScanners:
             "CCC-003.01": ["src/m.py:1"],
         }
 
+    def test_text_citations_ignore_local_task_copies(self, tmp_path: Path) -> None:
+        for name in sc._TEXT_FILES:  # noqa: SLF001
+            (tmp_path / name).write_text("", encoding="utf-8")
+        for name in sc._TEXT_ROOTS:  # noqa: SLF001
+            (tmp_path / name).mkdir(exist_ok=True)
+        tasks = tmp_path / ".agents" / "tasks" / "explore"
+        tasks.mkdir(parents=True)
+        (tasks / "spec.md").write_text(
+            "#### Scenario: AAA-001.01 local copy\n", encoding="utf-8"
+        )
+        sibling = tmp_path / ".agents" / "tasks-archive"
+        sibling.mkdir()
+        (sibling / "spec.md").write_text(
+            "#### Scenario: BBB-002.02 tracked copy\n", encoding="utf-8"
+        )
+        assert sc.text_citations(tmp_path) == {
+            "BBB-002.02": [".agents/tasks-archive/spec.md:1"]
+        }
+
     def test_corpus_citations_ignore_a_case_that_the_runner_skips(
         self, tmp_path: Path
     ) -> None:

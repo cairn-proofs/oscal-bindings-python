@@ -111,6 +111,6 @@ Run every Python command through `hatch`. Pass pytest flags after `--`. Never ed
 
 ## Workflow follow-up
 
-- The test step of the workflow runs `hatch test --all` and `hatch run release`.
+- [x] The test step of the workflow runs `hatch test --all` and `hatch run release`.
 - Archive the change after review, in the pull request that implements it.
 - Close issue #135 when the pull request merges.

@@ -52,6 +52,7 @@ from support.corpus_resolver import (
     yaml_mismatch,
 )
 from support.expected_failures import (
+    expected_detail_failures,
     expected_failures,
 )
 from support.spec_artifact import corpus_root
@@ -325,7 +326,7 @@ def test_test_case_detail_has_no_item_for_the_five_operations() -> None:
 # --- The rules by operation ----------------------------------------------------------
 
 
-def test_each_rule_selects_a_case_by_its_operation() -> None:
+def test_the_expected_failure_rules_select_the_013_gaps() -> None:
     cases = [
         {"id": "i", "operation": "resolve-import"},
         {"id": "l", "operation": "resolve-link", "expected-category": "x"},
@@ -341,8 +342,58 @@ def test_each_rule_selects_a_case_by_its_operation() -> None:
         {"id": "n", "operation": "parse", "expected-locations": []},
         {"id": "y", "operation": "resolve-import", "yaml": False},
         {"id": "t", "operation": "resolve-import", "yaml": True},
+        {
+            "id": "v",
+            "operation": "parse",
+            "expected-version-property": {"declared": "2.0.0", "release": "1.2.3"},
+        },
+        {"id": "null", "operation": "parse", "expected-version-property": None},
+        {
+            "id": "other-op",
+            "operation": "resolve-import",
+            "expected-version-property": {"declared": "2.0.0", "release": "1.2.3"},
+        },
     ]
-    assert expected_failures(cases) == {}
+    issue = "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    assert expected_failures(cases) == {
+        "v": issue,
+        "resolve-profile/custom-two-sources": issue,
+        "resolve-profile/major-schema-fault": issue,
+        "resolve-profile/marker-prop": issue,
+        "resolve-profile/title-inside": issue,
+        "resolve-profile/version-bad": issue,
+    }
+
+
+def test_the_detail_rule_selects_only_parse_cases_with_a_category_and_prs026() -> None:
+    cases = [
+        {
+            "id": "selected",
+            "operation": "parse",
+            "expected-category": "oscal-version-major",
+            "requirements": ["PRS-026.02"],
+        },
+        {
+            "id": "no-category",
+            "operation": "parse",
+            "requirements": ["PRS-026.02"],
+        },
+        {
+            "id": "other-scenario",
+            "operation": "parse",
+            "expected-category": "x",
+            "requirements": ["PRS-027.01"],
+        },
+        {
+            "id": "other-operation",
+            "operation": "resolve-profile",
+            "expected-category": "x",
+            "requirements": ["PRS-026.02"],
+        },
+    ]
+    assert expected_detail_failures(cases) == {
+        "selected": "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    }
 
 
 # --- The adapters with fake operations ---------------------------------------
