@@ -147,6 +147,8 @@ Not part of the installed package. `scripts/` is not a package: a script imports
 | `regex_translation.py` | `translate`: maps an ECMA-262 pattern of the schema to the Rust `regex` dialect (`.` and `\s`); errors on lookaround, back-references, `\d`, `\w`, `\b`, an inline flag | `translate`, `RegexTranslationError` |
 | `bench_serialization.py` | Parse and serialize time benchmark (numbers in `docs/PERFORMANCE.md`) | — |
 | `bench_memory.py` | Peak-memory benchmark of a parse (numbers in `docs/PERFORMANCE.md`) | — |
+| `perf_benchmark.py` | Controller of the OSCAL performance benchmark: checks the detached clone at `BENCHMARK_COMMIT`, the prepared inputs, and the source tree; starts one row process for timing and one for memory of each row; writes and validates the result file and prints the table | `BENCHMARK_COMMIT`, `BENCHMARK_CONSTRAINTS_RELEASE`, `check_clone`, `check_inputs`, `declared_values`, `apply_rejection_rule`, `validate_result`, `write_result`, `main` |
+| `perf_benchmark_row.py` | One process for one benchmark row: reads the input bytes before timing, times the first call, warms up, takes the samples, or reads resident memory; checks the outcome against the input list | `count_model`, `hash_control_ids`, `warmups_needed`, `batch_size_for`, `current_rss_bytes`, `peak_rss_bytes`, `run_time`, `run_memory`, `main` |
 
 ## 9. `tests/` — test suite
 

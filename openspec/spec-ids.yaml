@@ -29,6 +29,9 @@ prefixes:
   JRL:
     capability: json-resource-limit
     next: 8
+  PBR:
+    capability: perf-benchmark-runner
+    next: 11
   PEE:
     capability: parse-error-entries
     next: 3
