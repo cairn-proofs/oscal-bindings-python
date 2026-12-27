@@ -646,7 +646,7 @@
     "SRF-019": "implemented",
     "SRF-020": "not-offered",
     "SRF-021": "implemented",
-    "SRF-022": "not-implemented",
+    "SRF-022": "implemented",
     "VER-001": "implemented",
     "VER-002": "implemented",
     "VER-005": "implemented",
@@ -667,5 +667,5 @@
     "failed": [],
     "expected": []
   },
-  "badge": "0.13.0+oscal.1.2.3 | 99% implemented | 100% pass"
+  "badge": "0.13.0+oscal.1.2.3 | 100% implemented | 100% pass"
 }
