@@ -39,7 +39,17 @@ parse calls no Python function for the check. The one exception is a
   that keeps every fraction digit of the text (issue #19). The input must be a
   string that matches the pattern of the schema, or in Python input a
   ``datetime`` with a timezone whose serialization matches it. A JSON
-  serialization writes the digits of the text.
+  serialization writes the digits of the text. Two checks make the value
+  match the production ``date-time`` of RFC 3339 (PRS-019). The pattern of the
+  schema runs first. Then the date-time parser of pydantic-core
+  (``datetime_schema`` with an aware timezone) checks the calendar date and
+  the time, so it is the check that implements PRS-019. For each text that the
+  pattern accepts, the parser accepts the same text as RFC 3339 does, with one
+  exception: the leap-year branch of the pattern has an alternation defect
+  (``19|2[0-9](...)`` is not grouped) and accepts ``19-02-29`` as a year, so
+  the parser rejects the two-digit year. The same defect makes the pattern
+  reject a leap day of the years 1904 to 1996 ("1996-02-29T00:00:00Z"). This
+  type does not change the pattern of the schema.
 
 The pattern literals are the output of ``translate`` of
 ``scripts/regex_translation.py`` for the patterns of the schema. A test reads

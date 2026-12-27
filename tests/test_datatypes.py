@@ -24,11 +24,13 @@ each pattern literal of the module with ``translate`` of the pinned schema.
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from pydantic_core import SchemaValidator, core_schema
 from support.scripts import load_script
 from support.spec_artifact import ensure_spec_artifact
 
@@ -260,6 +262,36 @@ class TestDateTimeWithTimezone:
         assert [(e["loc"], e["type"]) for e in errors] == [((), error_type)]
         assert message in errors[0]["msg"]
         assert "OSCAL pattern" not in errors[0]["msg"]
+
+
+@pytest.mark.spec("PRS-019.01")
+def test_the_date_time_parser_rejects_only_a_two_digit_year_of_the_pattern() -> None:
+    """The parser step is the PRS-019 check, and it differs from the pattern once.
+
+    For each calendar date of two-digit years and of the years 1900 to 2199, a
+    text that the pattern accepts is accepted by the date-time parser exactly
+    when its year has four digits. The two-digit year comes from the
+    alternation defect of the leap-year branch of the pattern.
+    """
+    pattern = re.compile(_datatypes._DATE_TIME_PATTERN)  # noqa: SLF001
+    parser = SchemaValidator(core_schema.datetime_schema(tz_constraint="aware"))
+    texts = [
+        f"{year:0{width}d}-{month:02d}-{day:02d}T12:34:56.789Z"
+        for width, years in ((2, range(100)), (4, range(1900, 2200)))
+        for year in years
+        for month in range(1, 13)
+        for day in range(1, 32)
+    ]
+    accepted_by_pattern = [text for text in texts if pattern.match(text)]
+    assert "19-02-29T12:34:56.789Z" in accepted_by_pattern
+    assert "2024-02-29T12:34:56.789Z" in accepted_by_pattern
+    rejected_by_parser = []
+    for text in accepted_by_pattern:
+        try:
+            parser.validate_python(text)
+        except ValidationError:
+            rejected_by_parser.append(text)
+    assert rejected_by_parser == ["19-02-29T12:34:56.789Z"]
 
 
 # --- Drift of the pattern literals (design D6) ---------------------------------
