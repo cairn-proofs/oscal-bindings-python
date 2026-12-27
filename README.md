@@ -29,7 +29,7 @@ For YAML support, install `oscal-bindings[yaml]`. Requires Python 3.11+ and Pyda
 
 ## Quick start
 
-**Parse** a document. Each document type has a typed parser that returns its wrapper (`CatalogDocument` here); `parse_oscal` takes any type.
+**Parse** a document. Each document type has a typed parser that returns its wrapper (`CatalogDocument` here); `parse_oscal` takes any type. The control has a statement part because an OSCAL constraint requires one.
 
 ```pycon
 >>> from oscal_bindings import parse_catalog, serialize_oscal, OscalParseError
@@ -37,7 +37,8 @@ For YAML support, install `oscal-bindings[yaml]`. Requires Python 3.11+ and Pyda
 ...   "uuid": "74c8ba1e-5cd4-4ad1-bbfd-d888e2f6c724",
 ...   "metadata": {"title": "Demo catalog", "last-modified": "2026-01-02T03:04:05Z",
 ...                "version": "1.0", "oscal-version": "1.2.3"},
-...   "controls": [{"id": "ac-1", "title": "Policy and Procedures"}]}}'''
+...   "controls": [{"id": "ac-1", "title": "Policy and Procedures",
+...                  "parts": [{"id": "ac-1_smt", "name": "statement"}]}]}}'''
 >>> doc = parse_catalog(text)
 ```
 
@@ -54,7 +55,7 @@ For YAML support, install `oscal-bindings[yaml]`. Requires Python 3.11+ and Pyda
 
 ```pycon
 >>> doc.catalog.controls[0].model_dump_json()
-'{"id":"ac-1","title":"Policy and Procedures"}'
+'{"id":"ac-1","title":"Policy and Procedures","parts":[{"id":"ac-1_smt","name":"statement"}]}'
 >>> json_text = serialize_oscal(doc)   # the whole document, indented
 ```
 
