@@ -385,10 +385,9 @@ Expected conformance failures belong to this binding, not the spec store. `tests
 rules that read the fields of the corpus cases, each with its issue URL. `expected_failures` feeds `test_case`, and
 `expected_detail_failures` feeds `test_case_detail`. `test_conformance.py` runs each case that a rule selects as a
 strict xfail, and ignores any `known-defects` field in the corpus. A rule selects a case by its operation or by its
-fields. The current rules select the gaps of #147: each `parse` case whose `expected-version-property` is an object,
-the five literal `resolve-profile` ids, and each `parse` case that cites a PRS-026 scenario and has
-`expected-category` in the detail test. A case of an operation that the binding does not offer fails with
-`OperationNotOffered`, an `AssertionError`, so its strict xfail accepts it. `test_case_detail`
+fields. No rule is active: the corpus run has no expected failure. A future defect gets a rule here with its issue URL,
+and a fix deletes it. A case of an operation that the binding does not offer fails with `OperationNotOffered`, an
+`AssertionError`, so its strict xfail accepts it. `test_case_detail`
 has no item for the five operations of reference resolution, profile resolution, and remote constraints
 (`resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`, `check-remote-constraints`). The runner
 skips a case whose `yaml` field does not match the binding. When a fix makes a selected case pass, the run fails until

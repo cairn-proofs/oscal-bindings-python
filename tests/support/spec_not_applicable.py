@@ -217,12 +217,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "binding takes each canonical name from the manifest (GEN-005.02)."
     ),
     # -- profile-resolution -------------------------------------------------------
-    "PRR-053.01": (
-        "KNOWN GAP: the binding reads an insert marker in any string value, "
-        "including the value of a prop, and does not limit a markup value to a "
-        "markup member. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
     # -- reference-resolution -----------------------------------------------------
     "REF-006.06": (
         "The corpus cases of this scenario apply to a binding without YAML, and "

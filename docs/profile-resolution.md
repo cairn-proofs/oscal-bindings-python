@@ -94,6 +94,20 @@ also `2.0.0-rc1`, raises `OscalResolutionError`.
 **Breaking change:** a value that is not `MAJOR.MINOR.PATCH` no longer raises a resolution error by itself. It is
 skipped for the result version.
 
+### Merge and modify details
+
+A custom group copies each included group with its `id`, in import order and then document order. Each copied `title`
+and `class` replaces the earlier value when present, and the copied `params`, `props`, `links`, and `parts` append in
+that order (PRR-032).
+
+An `add` with `by-id` and `position` `starting` or `ending` replaces the `title` of a part or a control, or gives it a
+title. A target model with no `title`, such as a param, ignores it. The operation ignores the `title` for `before` and
+`after` (PRR-052).
+
+A markup value is a string whose nearest member name, through arrays, is one of `choice`, `description`, `label`,
+`prose`, `remarks`, `text`, `title`, or `usage`. A `prop` `value` is not a markup value. An insert marker such as
+`{{insert:param,p1}}` names a param only in a markup value. A `#` reference counts in every string (PRR-053, PRR-038).
+
 ### Errors
 
 1. `OscalAccessError`: the document is not a profile.

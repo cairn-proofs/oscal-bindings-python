@@ -118,8 +118,8 @@ def test_record_statuses_and_resolve_profile_citation_match_the_pin_move() -> No
     statuses = record["requirements"]
     assert len(statuses) == 189
     assert Counter(statuses.values()) == {
-        "implemented": 184,
-        "not-implemented": 3,
+        "implemented": 186,
+        "not-implemented": 1,
         "not-offered": 2,
     }
     expected = {
@@ -127,8 +127,8 @@ def test_record_statuses_and_resolve_profile_citation_match_the_pin_move() -> No
         "PRS-026": "implemented",
         "PRS-027": "implemented",
         "PRR-051": "implemented",
-        "PRR-052": "not-implemented",
-        "PRR-053": "not-implemented",
+        "PRR-052": "implemented",
+        "PRR-053": "implemented",
         "SRF-022": "not-implemented",
         "REF-012": "not-offered",
         "SRF-020": "not-offered",

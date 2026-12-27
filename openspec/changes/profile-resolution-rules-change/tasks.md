@@ -141,31 +141,31 @@ Shared values of the tasks:
 
 ## 6. The modify, merge and pruning rules
 
-- [ ] 6.1 Apply [design D10](design.md#d10-the-title-of-an-add-with-by-id-applies-to-a-part-or-a-control)
+- [x] 6.1 Apply [design D10](design.md#d10-the-title-of-an-add-with-by-id-applies-to-a-part-or-a-control)
   in `_add` of `v1/_profile_modify.py`. In `tests/test_profile_modify.py`, add one test for each of
   PRR-052.01 to PRR-052.03 with `@pytest.mark.spec`, and the test of fact 11 of the design.
-- [ ] 6.2 Apply [design D11](design.md#d11-a-custom-group-copies-each-included-group-of-its-id) in
+- [x] 6.2 Apply [design D11](design.md#d11-a-custom-group-copies-each-included-group-of-its-id) in
   `_custom_group` of `v1/_profile_merge.py`. In `tests/test_profile_merge.py`, add a test with the
   data of PRR-032.03 (title `S2`, class `c1`, props `p-c`, `p-a`, `p-b`).
-- [ ] 6.3 Apply [design D9](design.md#d9-a-markup-value-is-a-string-under-one-of-8-member-names) in
+- [x] 6.3 Apply [design D9](design.md#d9-a-markup-value-is-a-string-under-one-of-8-member-names) in
   `v1/_profile_assembly.py`. In `tests/test_profile_assembly.py`, add PRR-053.01 (the `(text,
   markup)` pairs of a control with the `prose` `A` and a `prop` `value` `B`), PRR-038.04 (a marker
   in a `prop` `value` does not keep `p1`), and the schema test of D9, which reads
   `oscal_catalog_schema.json` next to `schema_path()` of `tests/support/spec_artifact.py`. Remove
   the record of PRR-053.01 from `tests/support/spec_not_applicable.py`.
-- [ ] 6.4 Remove the last 3 ids of `_RESOLUTION_CASES`. `expected_failures` then returns `{}`, and
+- [x] 6.4 Remove the last 3 ids of `_RESOLUTION_CASES`. `expected_failures` then returns `{}`, and
   the module docstring of `tests/support/expected_failures.py` states that no rule is active.
   Update the rule test of `tests/test_corpus_runner.py` to expect `{}`. Rewrite the sentence of the
   current rules in `DEVELOPING.md` ("Expected conformance failures belong to this binding") and in
   the bullet "Expected conformance failures are local" of `AGENTS.md`: no rule is active.
-- [ ] 6.5 In `openspec/traceability.json`, set `implemented` for PRR-052 and PRR-053, and add them
+- [x] 6.5 In `openspec/traceability.json`, set `implemented` for PRR-052 and PRR-053, and add them
   to the `requirements` of `resolve_profile`, after PRR-051. In `tests/test_binding_record.py`,
   expect 186 `implemented`, 1 `not-implemented` (SRF-022) and 2 `not-offered`, and `implemented`
   for PRR-052 and PRR-053. Run the corpus result command, and verify that `failed` and `expected`
   are empty. Run the record refresh command, and verify that `badge` is `0.13.0+oscal.1.2.3 | 99%
   implemented | 100% pass`.
-- [ ] 6.6 Describe PRR-032, PRR-052 and the markup rule of PRR-053 in `docs/profile-resolution.md`.
-- [ ] 6.7 Verify that `hatch test tests/test_profile_modify.py tests/test_profile_merge.py
+- [x] 6.6 Describe PRR-032, PRR-052 and the markup rule of PRR-053 in `docs/profile-resolution.md`.
+- [x] 6.7 Verify that `hatch test tests/test_profile_modify.py tests/test_profile_merge.py
   tests/test_profile_assembly.py tests/test_profile_resolution.py tests/test_conformance.py
   tests/test_corpus_runner.py tests/test_spec_coverage.py tests/test_binding_record.py
   tests/test_traceability.py`, `hatch run lint` and `hatch run typing` pass. Commit the group.

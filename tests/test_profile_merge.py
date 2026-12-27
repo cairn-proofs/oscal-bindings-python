@@ -239,6 +239,52 @@ def test_prr_015_a_nested_custom_group_merges_with_its_included_group() -> None:
     assert ids(outer["groups"][0]["controls"]) == ["top", "ac-1", "ac-2", "au-1"]
 
 
+def test_prr_032_03_two_included_groups_with_the_id_both_contribute() -> None:
+    """PRR-032.03: the last title wins, the last class stays, props append."""
+    first = catalog(
+        groups=[
+            group(
+                "g1",
+                title="S1",
+                **{"class": "c1"},
+                props=[{"name": "p-a", "value": "a"}],
+                controls=[control("ac-1")],
+            )
+        ]
+    )
+    second = catalog(
+        groups=[
+            group(
+                "g1",
+                title="S2",
+                props=[{"name": "p-b", "value": "b"}],
+                controls=[control("ac-2")],
+            )
+        ]
+    )
+    document = profile(
+        include_all("https://example.org/a.json"),
+        include_all("https://example.org/b.json"),
+        merge={
+            "custom": {
+                "groups": [
+                    {
+                        "id": "g1",
+                        "title": "Custom",
+                        "props": [{"name": "p-c", "value": "c"}],
+                    }
+                ]
+            }
+        },
+    )
+    result = resolve(document, recorder(a=first, b=second), parsed=False)
+
+    (merged,) = result["groups"]
+    assert merged["title"] == "S2"
+    assert merged["class"] == "c1"
+    assert [prop["name"] for prop in merged["props"]] == ["p-c", "p-a", "p-b"]
+
+
 def test_prr_016_insert_controls_selects_only_included_controls() -> None:
     merge = {
         "custom": {

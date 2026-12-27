@@ -228,6 +228,12 @@ def _find(control: Obj, object_id: str) -> tuple[Obj, str, int] | None:
     return None
 
 
+def _apply_add_title(target: Obj, add: Obj, array: str) -> None:
+    """Apply an explicit add's title to a part or control (PRR-052)."""
+    if array in ("parts", "controls") and add.get("title") is not None:
+        target["title"] = copy.deepcopy(add["title"])
+
+
 def _add(control: Obj, add: Obj, modify_params: dict[int, Obj]) -> None:
     """Apply one `add` to a control (PRR-021 to PRR-023, PRR-034, PRR-048)."""
     by_id = add.get("by-id")
@@ -256,6 +262,8 @@ def _add(control: Obj, add: Obj, modify_params: dict[int, Obj]) -> None:
     holder, array, index = found
     if position in ("starting", "ending"):
         target = objects(holder.get(array))[index]
+        # PRR-052: only a part or a control has a title member in the model.
+        _apply_add_title(target, add, array)
         for key, items in content.items():
             if items:
                 existing = objects(target.get(key))

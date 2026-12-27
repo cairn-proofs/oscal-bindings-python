@@ -34,6 +34,8 @@ from support.profiles import (
     resolve,
 )
 
+from oscal_bindings import models
+
 OSCAL = "http://csrc.nist.gov/ns/oscal"
 LABEL = {"name": "label", "value": "x"}
 MARK = {"name": "marking", "value": "m"}
@@ -301,6 +303,69 @@ def test_prr_048_contents_of_another_kind_go_to_the_parent_array() -> None:
     )
     assert before["props"][0] == MARK
     assert after["props"][-1] == MARK
+
+
+@pytest.mark.spec("PRR-052.01")
+def test_prr_052_01_a_title_inside_a_part() -> None:
+    """PRR-052.01: `starting` gives the part a title, not the control."""
+    add = {"by-id": "ac-1_smt", "position": "starting", "title": "New"}
+    item = _control(_modify(_alter(adds=[add])))
+
+    assert item["parts"][0]["title"] == "New"
+    assert item["title"] == "AC-1"
+
+
+@pytest.mark.spec("PRR-052.02")
+def test_prr_052_02_a_title_for_a_param_is_ignored() -> None:
+    """PRR-052.02: the param gets the prop and no title."""
+    add = {
+        "by-id": "p1",
+        "position": "starting",
+        "title": "New",
+        "props": [MARK],
+    }
+    item = _control(_modify(_alter(adds=[add])))
+    param = item["params"][0]
+
+    assert param["props"][-1] == MARK
+    assert "title" not in param
+    assert item["title"] == "AC-1"
+
+
+@pytest.mark.spec("PRR-052.03")
+def test_prr_052_03_a_title_after_a_part_is_ignored() -> None:
+    """PRR-052.03: `after` inserts the part and changes no title."""
+    new = {"id": "new", "name": "item"}
+    add = {
+        "by-id": "ac-1_smt",
+        "position": "after",
+        "title": "New",
+        "parts": [new],
+    }
+    item = _control(_modify(_alter(adds=[add])))
+
+    assert [part["id"] for part in item["parts"]] == [
+        "ac-1_smt",
+        "new",
+        "ac-1_gdn",
+    ]
+    assert "title" not in item["parts"][1]
+    assert item["parts"][0].get("title") is None
+    assert item["title"] == "AC-1"
+
+
+@pytest.mark.parametrize("name", ["Part", "Control"])
+def test_prr_052_only_a_part_and_a_control_have_a_title_member(name: str) -> None:
+    """Design fact 11: only Part and Control define `title`."""
+    assert "title" in getattr(models, name).model_fields
+
+
+@pytest.mark.parametrize(
+    "name", ["Property", "Link", "ParameterWithSelect", "ParameterWithValues"]
+)
+def test_prr_052_the_other_targets_have_no_title_member(name: str) -> None:
+    """Design fact 11: params, props, and links have no `title` member."""
+    assert "title" not in getattr(models, name).model_fields
 
 
 def test_prr_024_an_alter_applies_to_a_nested_control() -> None:

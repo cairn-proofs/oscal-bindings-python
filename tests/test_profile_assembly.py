@@ -40,9 +40,11 @@ from support.profiles import (
     recorder,
     resolve,
 )
+from support.spec_artifact import schema_path
 
 import oscal_bindings as ob
 from oscal_bindings import v1
+from oscal_bindings.v1 import _profile_assembly
 
 R1 = "00000000-0000-4000-8000-0000000000e1"
 R2 = "00000000-0000-4000-8000-0000000000e2"
@@ -329,6 +331,99 @@ def test_prr_030_keep_always_params_and_resources_stay() -> None:
     result = _pruned(source)
     assert ids(result["params"]) == ["p1"]
     assert _titles(result) == ["R"]
+
+
+_MARKUP_DEFINITIONS = frozenset({"MarkupLineDatatype", "MarkupMultilineDatatype"})
+
+
+def _is_markup_schema(
+    schema: Any, definitions: dict[str, Any], seen: frozenset[str] = frozenset()
+) -> bool:
+    """Return whether a property schema resolves to a markup value."""
+    if not isinstance(schema, dict):
+        return False
+    reference = schema.get("$ref")
+    if isinstance(reference, str) and reference.startswith("#/definitions/"):
+        name = reference.removeprefix("#/definitions/")
+        if name in _MARKUP_DEFINITIONS:
+            return True
+        if name in seen:
+            return False
+        return _is_markup_schema(definitions.get(name), definitions, seen | {name})
+    if schema.get("type") == "array":
+        return _is_markup_schema(schema.get("items"), definitions, seen)
+    return any(
+        _is_markup_schema(child, definitions, seen)
+        for key in ("allOf", "anyOf", "oneOf")
+        for child in schema.get(key, [])
+    )
+
+
+def _member_schema_kinds() -> dict[str, set[bool]]:
+    """Map each member name of the catalog schema to its markup verdicts."""
+    path = schema_path().with_name("oscal_catalog_schema.json")
+    schema = json.loads(path.read_text(encoding="utf-8"))
+    definitions = schema.get("definitions", {})
+    found: dict[str, set[bool]] = {}
+
+    def walk(node: Any) -> None:
+        if isinstance(node, list):
+            for entry in node:
+                walk(entry)
+            return
+        if not isinstance(node, dict):
+            return
+        properties = node.get("properties")
+        if isinstance(properties, dict):
+            for name, child in properties.items():
+                found.setdefault(name, set()).add(_is_markup_schema(child, definitions))
+        for key, child in node.items():
+            if key != "properties":
+                walk(child)
+
+    walk(schema)
+    return found
+
+
+@pytest.mark.spec("PRR-053.01")
+def test_prr_053_01_a_markup_value_uses_one_of_the_eight_member_names() -> None:
+    """PRR-053.01: prose is markup, and a prop value is not."""
+    item = control(
+        "c1",
+        parts=[{"name": "statement", "prose": "A"}],
+        props=[{"name": "p", "value": "B"}],
+    )
+    pairs = [
+        (text, markup)
+        for text, markup in _profile_assembly._strings(item, "control")  # noqa: SLF001
+        if text in {"A", "B"}
+    ]
+    assert pairs == [("A", True), ("B", False)]
+
+
+def test_prr_053_the_catalog_schema_defines_the_markup_member_names() -> None:
+    """The eight markup names come from the pinned catalog schema."""
+    kinds = _member_schema_kinds()
+    markup_names = {name for name, verdicts in kinds.items() if True in verdicts}
+    other_names = {name for name, verdicts in kinds.items() if False in verdicts}
+
+    assert markup_names == set(_profile_assembly._MARKUP_KEYS)  # noqa: SLF001
+    assert markup_names.isdisjoint(other_names)
+
+
+@pytest.mark.spec("PRR-038.04")
+def test_prr_038_04_a_marker_in_a_prop_value_does_not_keep_a_param() -> None:
+    """PRR-038.04: a prop value is not markup, so its marker names nothing."""
+    source = catalog(
+        params=[{"id": "p1"}],
+        controls=[
+            control(
+                "ac-1",
+                props=[{"name": "marker", "value": "{{insert:param,p1}}"}],
+            )
+        ],
+    )
+    assert "params" not in _pruned(source)
 
 
 def test_prr_038_an_insert_marker_names_a_param_with_optional_whitespace() -> None:

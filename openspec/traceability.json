@@ -445,6 +445,8 @@
         "PRR-049",
         "PRR-050",
         "PRR-051",
+        "PRR-052",
+        "PRR-053",
         "ERR-016"
       ]
     },
@@ -581,8 +583,8 @@
     "PRR-049": "implemented",
     "PRR-050": "implemented",
     "PRR-051": "implemented",
-    "PRR-052": "not-implemented",
-    "PRR-053": "not-implemented",
+    "PRR-052": "implemented",
+    "PRR-053": "implemented",
     "PRS-001": "implemented",
     "PRS-002": "implemented",
     "PRS-003": "implemented",
@@ -663,11 +665,7 @@
   "corpus": {
     "cases": 572,
     "failed": [],
-    "expected": [
-      "resolve-profile/custom-two-sources",
-      "resolve-profile/marker-prop",
-      "resolve-profile/title-inside"
-    ]
+    "expected": []
   },
-  "badge": "0.13.0+oscal.1.2.3 | 98% implemented | 100% pass (3 expected failures)"
+  "badge": "0.13.0+oscal.1.2.3 | 99% implemented | 100% pass"
 }

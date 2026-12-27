@@ -180,30 +180,26 @@ def _custom_group(
     """Build one custom group (PRR-015, PRR-032)."""
     item = _without(declaration, "groups", "insert-controls")
     group_id = declaration.get("id")
-    found: tuple[Imported, Obj] | None = None
     if isinstance(group_id, str):
-        found = next(
-            (
-                (source, candidate)
-                for source in imported
-                for candidate in source.groups
-                if candidate.get("id") == group_id
-                and source.selection.group_included(candidate)
-            ),
-            None,
-        )
-    if found is not None:
-        source, included = found
-        # PRR-032: the included group replaces the title and the class. Its arrays
-        # come after the arrays of the custom group.
-        for key in ("title", "class"):
-            if included.get(key) is not None:
-                item[key] = copy.deepcopy(included[key])
-        for key in ("params", "props", "links", "parts"):
-            theirs = [copy.deepcopy(entry) for entry in objects(included.get(key))]
-            if theirs:
-                item[key] = [*objects(item.get(key)), *theirs]
-        held.update(entry for entry in source.loose if entry.group is included)
+        # PRR-032: each included group of the id contributes in import order and
+        # then document order. The last title and class win.
+        for source in imported:
+            for included in source.groups:
+                if included.get(
+                    "id"
+                ) != group_id or not source.selection.group_included(included):
+                    continue
+                for key in ("title", "class"):
+                    if included.get(key) is not None:
+                        item[key] = copy.deepcopy(included[key])
+                # Its arrays come after the arrays of the custom group.
+                for key in ("params", "props", "links", "parts"):
+                    theirs = [
+                        copy.deepcopy(entry) for entry in objects(included.get(key))
+                    ]
+                    if theirs:
+                        item[key] = [*objects(item.get(key)), *theirs]
+                held.update(entry for entry in source.loose if entry.group is included)
     custom_params.update((id(param), param) for param in objects(item.get("params")))
     groups = [
         _custom_group(child, imported, held, custom_params)
