@@ -13,5 +13,6 @@ The [README](../README.md) has the quick start. These pages hold the details.
 | [Remote constraint checks](remote-constraints.md) | `check_remote_constraints`, strict mode, and remote indexes |
 | [Errors](errors.md) | `OscalParseError` entries and the error categories |
 | [Resource limits](limits.md) | Every parse limit, and garbage-collection tuning |
+| [Release provenance](provenance.md) | Check the signature of a wheel, an sdist, or `api-docs.zip` |
 
 The API reference is the docstrings: `hatch run docs` builds it into `build/api-docs`. Performance numbers are in [PERFORMANCE.md](PERFORMANCE.md). To work on the library, see [DEVELOPING.md](../DEVELOPING.md).

@@ -922,6 +922,28 @@ def test_every_corpus_case_is_supported() -> None:
     assert {c["id"]: unsupported(c) for c in cases if unsupported(c)} == {}
 
 
+@pytest.mark.spec("SRF-022.05")
+def test_the_run_skips_only_the_cases_for_a_binding_without_yaml() -> None:
+    """The corpus run skips only the cases with ``"yaml": false``."""
+    cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
+    case_ids = [case["id"] for case in cases]
+    without_yaml = [case["id"] for case in cases if case.get("yaml") is False]
+
+    def skipped(params: list[Any]) -> list[str]:
+        """Give the ids of the parameters that carry a skip mark."""
+        return [
+            param.id
+            for param in params
+            if any(mark.name == "skip" for mark in param.marks)
+        ]
+
+    loaded = _load_cases()
+    assert [param.id for param in loaded] == case_ids
+    assert skipped(loaded) == without_yaml
+    assert set(skipped(_load_cases("yaml-"))) <= set(without_yaml)
+    assert set(skipped(_load_cases(detail=True))) <= set(without_yaml)
+
+
 class _NotAParseError(Exception):
     """Stands for a document-type error that is not a subclass of the parse error."""
 

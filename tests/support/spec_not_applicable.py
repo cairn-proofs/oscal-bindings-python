@@ -136,30 +136,10 @@ NOT_APPLICABLE: dict[str, str] = {
         "evaluator, so there is no copy that could differ from the pinned "
         "directory."
     ),
-    "SRF-022.01": (
-        "KNOWN GAP: the binding does not document the provenance mechanism of "
-        "its released artifacts, and no test builds a package on a developer "
-        "machine. https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
-    ),
-    "SRF-022.02": (
-        "KNOWN GAP: no test of the release process runs the conformance corpus "
-        "and stops a release on an unexpected failure. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
-    ),
-    "SRF-022.03": (
-        "KNOWN GAP: the binding does not document how a consumer checks a "
-        "published artifact, and no test checks one. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
-    ),
     "SRF-022.04": (
-        "KNOWN GAP: the binding documents no provenance statement for a "
-        "registry without signature support. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
-    ),
-    "SRF-022.05": (
-        "KNOWN GAP: no test of the release process checks that a conformance "
-        "run covered each case that applies to the binding. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
+        "Does not apply: PyPI, the registry of this binding, supports signatures. "
+        "release.yml uploads the PEP 740 attestations with attestations: true, and "
+        "build.yml signs each artifact with actions/attest-build-provenance."
     ),
     # -- constraint-validation ----------------------------------------------------
     # -- document-facade ----------------------------------------------------------

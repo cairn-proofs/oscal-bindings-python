@@ -133,6 +133,7 @@ oscal-bindings is the typed data-binding layer for one OSCAL release: Pydantic m
 - [Errors](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/errors.md): error entries and categories
 - [Resource limits](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/limits.md): every parse limit, and garbage-collection tuning
 - [Performance](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/PERFORMANCE.md): measured parse, memory, and serialization costs
+- [Release provenance](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/provenance.md): check that a wheel, an sdist, or `api-docs.zip` came from CI
 - API reference: the docstrings; `hatch run docs` builds them into HTML
 
 ## Project information

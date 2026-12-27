@@ -1,0 +1,6 @@
+preset: cairn-spec-driven
+created: 2026-12-27
+x-github-issue: "cairn-proofs/oscal-bindings-python#149"
+# SRF-022 is a requirement of the contract store. This change adds documentation, tests and a status
+# of it, and adds or changes no binding-local requirement.
+skip_specs: true
