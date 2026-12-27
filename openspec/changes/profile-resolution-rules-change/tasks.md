@@ -191,9 +191,9 @@ Shared values of the tasks:
 
 ## 8. Integration checks
 
-- [ ] 8.1 Verify that `hatch run docs > ./tmp/docs.log 2>&1; echo "EXIT: $?"` gives exit status 0,
+- [x] 8.1 Verify that `hatch run docs > ./tmp/docs.log 2>&1; echo "EXIT: $?"` gives exit status 0,
   so the docstrings of `OscalDeclaredVersion` and `OscalParseError` build.
-- [ ] 8.2 Verify that `openspec validate --all --strict` and `node
+- [x] 8.2 Verify that `openspec validate --all --strict` and `node
   <A>/templates/binding/bin/check-binding.mjs --contract-store <A>` both exit 0, and that `grep -rn
   "issues/147" tests src docs DEVELOPING.md AGENTS.md` prints no line.
 
