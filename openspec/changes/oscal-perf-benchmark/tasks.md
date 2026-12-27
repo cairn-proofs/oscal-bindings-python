@@ -50,7 +50,7 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
   [design D10](design.md#d10-tests), with a temporary git repository and a small schema that the
   tests give. Verify with `hatch test tests/test_perf_benchmark.py tests/test_perf_benchmark_row.py`,
   `hatch run lint` and `hatch run security`.
-- [ ] 3.3 Commit the two scripts and the two test modules with a message that holds `#152` and
+- [x] 3.3 Commit the two scripts and the two test modules with a message that holds `#152` and
   states the test result of 3.2 and of the matrix run below, so that `tool.commit` of the result file names a commit that holds
   the runner. Before the commit, run `hatch test --all > ./tmp/test.log 2>&1; echo "EXIT: $?"` and verify
   that the exit status is 0. Verify after the commit with `git status --porcelain -- scripts tests`
@@ -89,7 +89,7 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
 
 ## 7. Integration checks
 
-- [ ] 7.1 Run `openspec validate --all --strict`, `hatch run lint` and `hatch run security`, and
+- [x] 7.1 Run `openspec validate --all --strict`, `hatch run lint` and `hatch run security`, and
   verify that each passes. Run `hatch run release > ./tmp/release.log 2>&1; echo "EXIT: $?"` and
   verify that the exit status is 0. Commit the result file and the documents with a message that holds
   `#152`, lists the issue URLs of 5.1, and states the checks that passed. The pre-commit hook must
