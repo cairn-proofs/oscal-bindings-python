@@ -172,12 +172,12 @@ Shared values of the tasks:
 
 ## 7. The measured cost
 
-- [ ] 7.1 Run `hatch run python tmp/bench_declared_version.py > ./tmp/bench-after.log 2>&1; echo
+- [x] 7.1 Run `hatch run python tmp/bench_declared_version.py > ./tmp/bench-after.log 2>&1; echo
   "EXIT: $?"`. Verify that the exit status is 0. Add the section "Declared version check" to
   `docs/PERFORMANCE.md` with the before values of task 2.1 and the after values, GC enabled and
   disabled, the host, the Python and pydantic versions, and the method. Add a row to "Design changes
   with a measured effect", and a link to the section in the table of contents of the page.
-- [ ] 7.2 Verify that `git -C /Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark-f39adf8
+- [x] 7.2 Verify that `git -C /Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark-f39adf8
   rev-parse HEAD` gives `f39adf8d0407f9a4105b5a822c42c2034d9cd4f1`, that `git status --porcelain
   --untracked-files=no -- src` of this repository prints no line, and that `hatch run python
   /Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark-f39adf8/scripts/inputs.py` exits 0. On an
@@ -186,7 +186,7 @@ Shared values of the tasks:
   echo "EXIT: $?"`. Verify that the exit status is 0, that
   `docs/perf-benchmark/oscal-bindings-python.json` holds 14 rows with the outcome `ok`, and that the
   table of "OSCAL performance benchmark" in `docs/PERFORMANCE.md` shows the new values.
-- [ ] 7.3 Commit the group, and put the before and after values of 7.1 and of the `load-invalid`
+- [x] 7.3 Commit the group, and put the before and after values of 7.1 and of the `load-invalid`
   rows in the commit message, for the pull request.
 
 ## 8. Integration checks

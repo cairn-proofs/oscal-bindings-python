@@ -13,6 +13,7 @@ Absolute times depend on the machine, so compare ratios. Each section names its 
 - [Datatype checks](#datatype-checks)
 - [Error path: selected union branch](#error-path-selected-union-branch)
 - [Duplicate-key check](#duplicate-key-check)
+- [Declared version check](#declared-version-check)
 - [Constraint evaluation](#constraint-evaluation)
 - [Reference resolution](#reference-resolution)
 - [Profile resolution](#profile-resolution)
@@ -173,6 +174,26 @@ A rejected document is not scanned.
 
 The conversion of error entries to locations (`v1/_locations.py`) costs time and memory for an input with very many errors: see the mapping rows above, whose traced peak is 157 MB against 144 MB before #101. The first version of the conversion peaked at 191 MB. These changes cut it: it edits the entries in place and empties the input list, it asks Pydantic for no `url`, it caches the text of each field alias, and it checks for a contradicted shape entry only when one exists.
 
+## Declared version check
+
+Python 3.14.8, pydantic 2.14.2, Apple M4 Max, macOS 26.7.3 on arm64. A small
+script, `tmp/bench_declared_version.py` (not committed), reads the rev5 catalog
+as bytes. It prints the median of 15 runs of `parse_oscal(bytes)` for the
+catalog, the catalog without `metadata`, and the catalog with the member
+`"x": 1` added to the body. It runs once with the garbage collector enabled and
+once with it disabled, and catches `OscalParseError`. The third input declares
+`1.2.2`, so its schema failure runs the declared-version probe and the UTF-8
+duplicate-key scan. The second input has no declared version.
+
+| Input | GC | Before (ms) | After (ms) |
+|---|---|---:|---:|
+| Catalog | enabled | 271.079 | 287.234 |
+| Catalog | disabled | 203.023 | 213.259 |
+| Catalog without `metadata` | enabled | 109.055 | 119.604 |
+| Catalog without `metadata` | disabled | 60.868 | 69.315 |
+| Catalog with an unknown body member | enabled | 94.642 | 124.909 |
+| Catalog with an unknown body member | disabled | 45.071 | 62.145 |
+
 ## Constraint evaluation
 
 Python 3.14.8, pydantic 2.14.2, pydantic-core 2.50.2, Apple M4 Max. Since #102, `parse_oscal`, `validate_oscal`, and the other parse operations check a document that conforms to the schema against the constraint manifest of the pinned spec artifact. The check decodes the JSON text again with `json.loads`, numbers each node of the decoded document in one walk, and runs the 320 entries of the manifest on that walk. It runs only on a document that the validation accepted. The document is the catalog: 10.4 MB, 184,785 nodes, and no constraint failure. Each time is the median of 25 runs after one warm-up (`scripts/bench_constraints.py`).
@@ -241,20 +262,20 @@ equal, as RSLT-008 states.
 
 | Operation | Input | Format | Outcome | Constraints | First call (ms) | Median (ms) | Before (MiB) | Peak (MiB) |
 |---|---|---|---|---|---:|---:|---:|---:|
-| load | catalog | json | ok | partial | 289.132 | 225.771 | 58.7 | 185.2 |
-| load | catalog | yaml | ok | partial | 806.868 | 748.612 | 55.9 | 183.8 |
-| load-invalid | catalog-invalid-early | json | ok | none | 95.920 | 89.578 | 58.9 | 127.2 |
-| load-invalid | catalog-invalid-early | yaml | ok | none | 675.400 | 640.687 | 56.0 | 141.7 |
-| load-invalid | catalog-invalid-late | json | ok | none | 94.524 | 89.880 | 58.7 | 129.5 |
-| load-invalid | catalog-invalid-late | yaml | ok | none | 667.319 | 638.953 | 55.9 | 141.7 |
-| load-invalid | catalog-invalid-many | json | ok | none | 100.154 | 95.316 | 59.0 | 159.5 |
-| load-invalid | catalog-invalid-many | yaml | ok | none | 677.183 | 631.891 | 55.9 | 150.7 |
-| resolve-profile | profile-low | json | ok | none | 233.182 | 207.407 | 63.8 | 166.9 |
-| resolve-profile | profile-low | yaml | ok | none | 729.460 | 750.303 | 64.0 | 185.1 |
-| resolve-profile | profile-moderate | json | ok | none | 267.907 | 242.737 | 63.8 | 169.5 |
-| resolve-profile | profile-moderate | yaml | ok | none | 767.915 | 789.281 | 64.0 | 188.0 |
-| resolve-profile | profile-high | json | ok | none | 289.342 | 264.555 | 64.4 | 169.0 |
-| resolve-profile | profile-high | yaml | ok | none | 786.114 | 803.235 | 64.1 | 186.0 |
+| load | catalog | json | ok | partial | 287.842 | 245.896 | 58.8 | 185.6 |
+| load | catalog | yaml | ok | partial | 853.903 | 802.599 | 56.0 | 180.1 |
+| load-invalid | catalog-invalid-early | json | ok | none | 108.515 | 105.723 | 59.1 | 127.5 |
+| load-invalid | catalog-invalid-early | yaml | ok | none | 698.586 | 669.840 | 55.9 | 141.8 |
+| load-invalid | catalog-invalid-late | json | ok | none | 108.747 | 103.809 | 58.9 | 129.7 |
+| load-invalid | catalog-invalid-late | yaml | ok | none | 663.723 | 626.386 | 56.0 | 141.8 |
+| load-invalid | catalog-invalid-many | json | ok | none | 109.715 | 100.739 | 59.0 | 159.8 |
+| load-invalid | catalog-invalid-many | yaml | ok | none | 670.876 | 616.419 | 56.1 | 151.1 |
+| resolve-profile | profile-low | json | ok | none | 227.627 | 199.492 | 64.0 | 166.9 |
+| resolve-profile | profile-low | yaml | ok | none | 718.290 | 729.228 | 64.2 | 185.3 |
+| resolve-profile | profile-moderate | json | ok | none | 258.153 | 233.197 | 64.0 | 169.4 |
+| resolve-profile | profile-moderate | yaml | ok | none | 747.680 | 763.739 | 64.2 | 188.4 |
+| resolve-profile | profile-high | json | ok | none | 277.634 | 306.032 | 64.0 | 168.8 |
+| resolve-profile | profile-high | yaml | ok | none | 776.814 | 787.720 | 64.0 | 186.1 |
 
 The `load` rows declare `constraints` as `partial` because this binding pins the
 constraint manifest of `oscal-bindings-specs` `0.13.0+oscal.1.2.3`, while the
@@ -279,6 +300,7 @@ before each sample.
 | Union fields validate `left_to_right` (#43) | About 18% faster parse of the catalog, because validation stops at the first variant that validates, which is the variant that smart mode picks. | The catalog |
 | Duplicate-key check after the validation, on Latin-1 text (#101) | Cost, not a gain: +21 ms on the JSON parse of the catalog (58 ms to 80 ms with GC on), +10.5 MB on the traced peak, +10.5 MB on the resident set. | See [Duplicate-key check](#duplicate-key-check) |
 | The constraint check on each parse (#102) | Cost, not a gain: +144 ms on the JSON parse of the catalog (82 ms to 226 ms with GC on), +32 MB on the traced peak. | See [Constraint evaluation](#constraint-evaluation) |
+| The declared version check (#147) | Cost: the catalog 271.1 to 287.2 ms with GC on and 203.0 to 213.3 ms with GC off; the catalog with an unknown body member 94.6 to 124.9 ms with GC on and 45.1 to 62.1 ms with GC off. | See [Declared version check](#declared-version-check) |
 | An error entry keeps no copy of an object or array input (#42) | Peak of the 150,000-key invalid mapping: 297 MB to 144 MB. Held after the raise, for a catalog without `metadata`: 25.7 MB to 1.6 KB. | See [Memory](#memory) |
 
 ## How to measure
