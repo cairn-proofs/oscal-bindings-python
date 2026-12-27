@@ -88,7 +88,10 @@ def test_prr_027_the_comparison_reads_each_part_as_a_number() -> None:
     assert _one("1.0.9", "1.0.10")["metadata"]["oscal-version"] == "1.0.10"
 
 
-@pytest.mark.parametrize("skipped", ["1.0.0-rc2", "1.2", "1.2.3.4", "1.2.x", "v1.2.3"])
+@pytest.mark.parametrize(
+    "skipped",
+    ["1.0.0-rc2", "1.2", "1.2.3.4", "1.2.x", "v1.2.3", "١.2.3"],  # noqa: RUF001
+)
 @pytest.mark.spec("PRR-027.04")
 def test_prr_027_a_version_that_is_not_comparable_is_skipped(skipped: str) -> None:
     assert _one("1.2.3", skipped)["metadata"]["oscal-version"] == "1.2.3"
@@ -97,6 +100,11 @@ def test_prr_027_a_version_that_is_not_comparable_is_skipped(skipped: str) -> No
 @pytest.mark.spec("PRR-027.05")
 def test_prr_027_no_comparable_value_gives_the_active_release() -> None:
     assert _one("abc", "1.0.0-rc2")["metadata"]["oscal-version"] == "1.2.3"
+
+
+def test_prr_027_a_huge_comparable_version_does_not_call_int() -> None:
+    """D8: numeric order and the cap stay above the int-string limit."""
+    assert _one("1.2.3", "1.2." + "9" * 5000)["metadata"]["oscal-version"] == ("1.2.3")
 
 
 @pytest.mark.spec("PRR-027.06")

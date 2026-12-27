@@ -57,6 +57,8 @@ def _catalog(
         ("2.0.0-rc1", "2"),
         ("10.0.0", "10"),
         ("0.9.0", "0"),
+        ("0002.0.0", "2"),
+        ("000.9", "0"),
     ],
 )
 def test_major_number_uses_the_leading_ascii_digits(value: str, expected: str) -> None:
@@ -101,12 +103,14 @@ def test_the_probe_finds_no_declared_version_for_an_ambiguous_shape() -> None:
     )
     assert _versions.declared_in_text(two_roots) is None
     assert _versions.declared_in_text('{"catalog": null}') is None
+    assert _versions.declared_in_text('{"catalog": {"metadata": null}}') is None
     assert _versions.declared_in_text('{"catalog": {"metadata": "invalid"}}') is None
     assert (
         _versions.declared_in_text('{"catalog": {"metadata": {"oscal-version": 1}}}')
         is None
     )
     assert _versions.declared_in_text('["catalog"]') is None
+    assert _versions.declared_in_text("{not json") is None
 
 
 def test_active_release_is_read_at_call_time(

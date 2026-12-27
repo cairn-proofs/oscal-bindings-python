@@ -1369,3 +1369,30 @@ def test_ert_006_03_a_yaml_parse_carries_the_version_property() -> None:
         parse_oscal_yaml(text)
 
     assert info.value.version == ob.OscalDeclaredVersion("2.0.0", "1.2.3")
+
+
+def test_yaml_scalar_failure_uses_the_json_step_version() -> None:
+    """D6: a failed JSON step gives its version to the merged YAML error."""
+    text = _component_with_start("0x10").replace(
+        "oscal-version: 1.2.3", "oscal-version: 2.0.0"
+    )
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal_yaml(text)
+
+    assert info.value.version == ob.OscalDeclaredVersion("2.0.0", "1.2.3")
+    assert [entry["type"] for entry in info.value.errors] == [
+        "yaml_number_grammar",
+        "oscal_version_major",
+    ]
+
+
+def test_yaml_scalar_failure_uses_the_parsed_document_version() -> None:
+    """D6: valid derived JSON gives the property of the YAML input."""
+    text = _component_with_start("0x10").replace(
+        "oscal-version: 1.2.3", "oscal-version: 1.2.2"
+    )
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal_yaml(text)
+
+    assert info.value.version == ob.OscalDeclaredVersion("1.2.2", "1.2.3")
+    assert [entry["type"] for entry in info.value.errors] == ["yaml_number_grammar"]

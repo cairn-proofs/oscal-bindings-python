@@ -246,6 +246,46 @@ def test_prr_041_05_a_limit_of_an_import_stays_a_parse_error() -> None:
     assert info.value.version is None
 
 
+def test_prr_041_same_major_schema_fault_stays_a_parse_error() -> None:
+    """D7: only a version of another major becomes a resolution error."""
+    imported = catalog(oscal_version="1.2.2", unknown_member=True)
+    with pytest.raises(ob.OscalParseError) as info:
+        resolve(profile(include_all()), recorder(c=imported))
+
+    assert not isinstance(info.value, ob.OscalResolutionError)
+    assert info.value.version == ob.OscalDeclaredVersion("1.2.2", "1.2.3")
+
+
+def test_prr_041_a_duplicate_key_stays_a_parse_error() -> None:
+    """PRR-041: a PRS-020 duplicate key is not converted."""
+    imported = catalog(oscal_version="2.0.0")
+    text = json.dumps(imported)
+    uuid = imported["catalog"]["uuid"]
+    needle = f'"uuid": "{uuid}",'
+    text = text.replace(needle, f"{needle} {needle}", 1)
+    resolver = recorder()
+    resolver.table["https://example.org/c.json"] = text.encode()
+    with pytest.raises(ob.OscalParseError) as info:
+        resolve(profile(include_all()), resolver)
+
+    assert not isinstance(info.value, ob.OscalResolutionError)
+    assert info.value.version is None
+    assert "same key" in str(info.value)
+
+
+def test_prr_041_a_lone_surrogate_stays_a_parse_error() -> None:
+    """PRR-041: a PRS-023 lone surrogate is not converted."""
+    imported = catalog(oscal_version="2.0.0")
+    imported["catalog"]["metadata"]["title"] = "\ud800"
+    resolver = recorder()
+    resolver.table["https://example.org/c.json"] = json.dumps(imported).encode()
+    with pytest.raises(ob.OscalParseError) as info:
+        resolve(profile(include_all()), resolver)
+
+    assert not isinstance(info.value, ob.OscalResolutionError)
+    assert info.value.version is None
+
+
 # --- PRR-003, PRR-031, PRR-040, PRR-042: the chain ------------------------------
 
 

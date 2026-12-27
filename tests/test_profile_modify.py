@@ -354,6 +354,27 @@ def test_prr_052_03_a_title_after_a_part_is_ignored() -> None:
     assert item["title"] == "AC-1"
 
 
+def test_prr_052_ending_replaces_the_title_of_a_part() -> None:
+    """PRR-052 item 1: `ending` replaces an existing part title."""
+    source = _source()
+    source["catalog"]["controls"][0]["parts"][0]["title"] = "Old"
+    add = {"by-id": "ac-1_smt", "position": "ending", "title": "New"}
+    item = _control(_modify(_alter(adds=[add]), source))
+
+    assert item["parts"][0]["title"] == "New"
+    assert item["title"] == "AC-1"
+
+
+def test_prr_052_ending_replaces_the_title_of_a_control() -> None:
+    """PRR-052 item 1: `ending` replaces a nested control title."""
+    source = catalog(controls=[control("ac-1", control("ac-2", title="Old"))])
+    add = {"by-id": "ac-2", "position": "ending", "title": "New"}
+    result = _modify(_alter(adds=[add]), source)
+
+    assert result["controls"][0]["controls"][0]["title"] == "New"
+    assert result["controls"][0]["title"] == "AC-1"
+
+
 @pytest.mark.parametrize("name", ["Part", "Control"])
 def test_prr_052_only_a_part_and_a_control_have_a_title_member(name: str) -> None:
     """Design fact 11: only Part and Control define `title`."""

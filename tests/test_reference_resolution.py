@@ -1010,6 +1010,7 @@ def test_import_type_mismatch_message_names_allowed_types() -> None:
         )
     assert "CatalogDocument" in str(raised.value)
     assert "ProfileDocument" in str(raised.value)
+    assert raised.value.version == ob.OscalDeclaredVersion("1.2.2", "1.2.3")
 
 
 def test_import_type_guard_matches_schema_href_descriptions() -> None:

@@ -1480,6 +1480,7 @@ def test_pee_003_03_a_pattern_fault_is_the_one_entry_of_the_value() -> None:
     assert len(entries) == 1
     assert entries[0]["location"] == "$['catalog']['metadata']['oscal-version']"
     assert entries[0]["type"] != "oscal_version_major"
+    assert info.value.version == OscalDeclaredVersion("2.0.0 ", "1.2.3")
 
 
 def test_ert_006_02_a_document_type_mismatch_carries_the_property() -> None:
@@ -1558,3 +1559,40 @@ def test_a_parse_error_of_the_active_release_has_no_version_property() -> None:
         parse_oscal(json.dumps(document))
 
     assert info.value.version is None
+
+
+def test_a_major_mismatch_with_a_duplicate_key_has_no_version_property() -> None:
+    """D4: a duplicate key suppresses the property, not the version entry."""
+    document = _catalog_with_version("2.0.0")
+    document["catalog"]["unknown-member"] = True
+    text = json.dumps(document)
+    uuid = document["catalog"]["uuid"]
+    needle = f'"uuid": "{uuid}",'
+    text = text.replace(needle, f"{needle} {needle}", 1)
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(text)
+
+    error = info.value
+    assert error.version is None
+    assert any(entry["type"] == "extra_forbidden" for entry in error.errors)
+    version_entries = [
+        entry for entry in error.errors if entry["type"] == "oscal_version_major"
+    ]
+    assert len(version_entries) == 1
+    assert version_entries[0]["location"] == (
+        "$['catalog']['metadata']['oscal-version']"
+    )
+
+
+def test_escaped_non_ascii_duplicate_keys_clear_the_version_on_bytes() -> None:
+    """D4: the UTF-8 scan equates a raw key with its JSON escape."""
+    document = _catalog_with_version("2.0.0")
+    document["catalog"]["unknown-member"] = True
+    text = json.dumps(document, ensure_ascii=False)
+    needle = '"unknown-member": true'
+    text = text.replace(needle, f'{needle}, "é": 1, "\\u00e9": 2', 1)
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal(text.encode("utf-8"))
+
+    assert info.value.version is None
+    assert any(entry["type"] == "oscal_version_major" for entry in info.value.errors)
