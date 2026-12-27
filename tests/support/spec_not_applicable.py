@@ -76,6 +76,17 @@ NOT_APPLICABLE: dict[str, str] = {
         "identifier that the index lacks, and this binding runs that checker "
         "without a change. No test of this binding gives it such a status."
     ),
+    "SRF-016.05": (
+        "The binding checker of the pinned archive rejects `not-offered` for a "
+        "requirement that the index does not mark conditional, and this binding "
+        "runs that checker without a change. No test of this binding gives it "
+        "such a status."
+    ),
+    "SRF-016.06": (
+        "The binding offers no resolver, so it gives REF-012 `not-offered`, as "
+        "SRF-016 requires. The scenario gives a resolver to a binding, and this "
+        "binding has none."
+    ),
     "SRF-017.02": (
         "The binding checker of the pinned archive computes the badge of a record "
         "without a corpus result, and this binding runs that checker without a "
@@ -97,6 +108,16 @@ NOT_APPLICABLE: dict[str, str] = {
         "statuses, and this binding runs that checker without a change. The "
         "record of this binding has a status for each requirement."
     ),
+    "SRF-017.06": (
+        "The binding checker of the pinned archive computes the share, and this "
+        "binding runs that checker without a change. No test of this binding "
+        "gives it a record with 95 `implemented`, 3 `not-offered` and 2 "
+        "`not-implemented` statuses."
+    ),
+    "SRF-017.07": (
+        "The binding offers YAML, so it does not give `not-offered` to each "
+        "conditional requirement."
+    ),
     "SRF-018.02": (
         "The binding checker of the pinned archive accepts a record without a "
         "corpus member, and this binding runs that checker without a change. The "
@@ -114,6 +135,31 @@ NOT_APPLICABLE: dict[str, str] = {
         "Optional rule (SRF-020): the binding keeps no copy of the shipped "
         "evaluator, so there is no copy that could differ from the pinned "
         "directory."
+    ),
+    "SRF-022.01": (
+        "KNOWN GAP: the binding does not document the provenance mechanism of "
+        "its released artifacts, and no test builds a package on a developer "
+        "machine. https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
+    ),
+    "SRF-022.02": (
+        "KNOWN GAP: no test of the release process runs the conformance corpus "
+        "and stops a release on an unexpected failure. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
+    ),
+    "SRF-022.03": (
+        "KNOWN GAP: the binding does not document how a consumer checks a "
+        "published artifact, and no test checks one. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
+    ),
+    "SRF-022.04": (
+        "KNOWN GAP: the binding documents no provenance statement for a "
+        "registry without signature support. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
+    ),
+    "SRF-022.05": (
+        "KNOWN GAP: no test of the release process checks that a conformance "
+        "run covered each case that applies to the binding. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/149"
     ),
     # -- constraint-validation ----------------------------------------------------
     # -- document-facade ----------------------------------------------------------
@@ -146,6 +192,32 @@ NOT_APPLICABLE: dict[str, str] = {
         "The binding documents no limit on the bytes of a JSON input, so no "
         "byte limit applies to an invalid document."
     ),
+    "PRS-025.01": (
+        "KNOWN GAP: the binding reads no major number of a declared version. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRS-025.02": (
+        "KNOWN GAP: the binding reads no major number of a declared version, "
+        "so it does not distinguish a value that has none. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRS-025.03": (
+        "KNOWN GAP: the binding does not read the declared version of the "
+        "document metadata, so a revisions entry cannot change it. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRS-026.06": (
+        "KNOWN GAP: the binding does not read the declared version, so it does "
+        "not distinguish a revisions entry of another major version from the "
+        "declared version. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRS-027.06": (
+        "KNOWN GAP: the binding has no version property to withhold from a "
+        "limit error. #147 adds the property and the check that a limit error "
+        "does not carry it. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
     # -- element-validation -------------------------------------------------------
     "ELV-004.01": (
         "The scenario starts from a binding that documents a failure limit for element "
@@ -171,6 +243,35 @@ NOT_APPLICABLE: dict[str, str] = {
         "binding takes each canonical name from the manifest (GEN-005.02)."
     ),
     # -- profile-resolution -------------------------------------------------------
+    "PRR-027.05": (
+        "KNOWN GAP: the binding rejects a version that is not "
+        "`MAJOR.MINOR.PATCH` before it chooses the result version, so a "
+        "profile value of `abc` gives a resolution error, not the active "
+        "release. https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRR-027.06": (
+        "KNOWN GAP: the binding rejects a version part with a leading zero, so "
+        "it does not keep the profile version as the result version. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRR-041.03": (
+        "KNOWN GAP: the format check of the binding raises before the major "
+        "comparison for `2.0.0-rc1`, so the major-version rule does not give "
+        "the resolution error. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRR-041.05": (
+        "KNOWN GAP: the major-version check of the binding gives a resolution "
+        "error to an imported document of another major version that parsed, "
+        "and no test covers the limit case. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
+    "PRR-053.01": (
+        "KNOWN GAP: the binding reads an insert marker in any string value, "
+        "including the value of a prop, and does not limit a markup value to a "
+        "markup member. "
+        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
+    ),
     # -- reference-resolution -----------------------------------------------------
     "REF-006.06": (
         "The corpus cases of this scenario apply to a binding without YAML, and "

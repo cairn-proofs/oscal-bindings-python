@@ -44,7 +44,7 @@ from pathlib import Path
 
 import pytest
 from support.corpus_resolver import yaml_mismatch
-from support.expected_failures import expected_failures
+from support.expected_failures import expected_detail_failures, expected_failures
 from support.scripts import load_script
 from support.spec_artifact import (
     SPEC_ARTIFACT,
@@ -117,7 +117,9 @@ def test_pyb_003_corpus_expected_lists_the_expected_failures() -> None:
     corpus = _record()["corpus"]
     run = [case for case in cases if not yaml_mismatch(case)]
     assert corpus["cases"] == len(cases)
-    assert sorted(corpus["expected"]) == sorted(expected_failures(run))
+    assert sorted(corpus["expected"]) == sorted(
+        set(expected_failures(run)) | set(expected_detail_failures(run))
+    )
     assert corpus["failed"] == []
 
 
@@ -220,6 +222,7 @@ def test_pyb_002_hook_rejects_a_variable_that_names_no_file(tmp_path: Path) -> N
     "SRF-010.02",
     "SRF-016.01",
     "SRF-016.03",
+    "SRF-016.04",
     "SRF-017.01",
     "SRF-019.01",
     "SRF-019.02",

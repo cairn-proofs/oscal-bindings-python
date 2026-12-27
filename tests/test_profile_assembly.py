@@ -79,6 +79,7 @@ def test_prr_027_oscal_version_is_the_highest_capped_at_the_active_release(
     assert _one(own, imported)["metadata"]["oscal-version"] == expected
 
 
+@pytest.mark.spec("PRR-027.07")
 def test_prr_027_the_comparison_reads_each_part_as_a_number() -> None:
     assert _one("1.0.9", "1.0.10")["metadata"]["oscal-version"] == "1.0.10"
 
@@ -92,6 +93,7 @@ def test_prr_027_a_version_that_is_not_numeric_is_a_resolution_error(bad: str) -
 @pytest.mark.parametrize(
     ("own", "imported"), [("2.0.0", "2.0.0"), ("1.2.3", "2.0.0"), ("0.9.0", "1.2.3")]
 )
+@pytest.mark.spec("PRR-041.01")
 def test_prr_041_a_major_version_that_differs_is_a_resolution_error(
     own: str, imported: str
 ) -> None:

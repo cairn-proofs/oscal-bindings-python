@@ -171,13 +171,24 @@ def _is_change_delta(relative: Path) -> bool:
     )
 
 
+def _is_tasks_copy(relative: Path) -> bool:
+    """Return True for a file under ``.agents/tasks/``.
+
+    The directory holds local copies of store files, and ``.gitignore`` ignores
+    it, so a clone and CI do not have it. Its scenario identifiers are not
+    citations of the pinned artifact.
+    """
+    return relative.parts[:2] == (".agents", "tasks")
+
+
 def text_citations(root: Path = REPO) -> dict[str, list[str]]:
     """Return the scenario identifiers that the repository text names, with places.
 
     The text is the source, the scripts, the tests, the summaries, and the
     top-level documents. It finds a stale citation in a docstring or a comment.
     A token with a prefix of the binding ledger, and a delta file of an active
-    change, are not read as citations of the pinned artifact.
+    change, are not read as citations of the pinned artifact. A path under
+    ``.agents/tasks/`` holds local copies of store files and is not read.
     """
     prefixes = binding_prefixes(root)
     files: list[Path] = [root / name for name in _TEXT_FILES]
@@ -190,6 +201,7 @@ def text_citations(root: Path = REPO) -> dict[str, list[str]]:
             or _SKIP_PARTS & set(path.parts)
             or path.name in _SKIP_FILES
             or _is_change_delta(path.relative_to(root))
+            or _is_tasks_copy(path.relative_to(root))
             or not path.is_file()
         ):
             continue

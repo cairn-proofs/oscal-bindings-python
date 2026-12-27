@@ -139,7 +139,7 @@ Every type name comes from the naming manifest, `names.json`, of the pinned spec
 rule for a manifest type. `hatch run generate` runs four steps:
 
 1. `scripts/hoist_names.py` writes `build/codegen/oscal_complete_schema.json` (git-ignored).
-   1. It fetches the spec artifact that `scripts/spec_artifact.py` pins (`0.12.0+oscal.1.2.3`, by sha256) through
+   1. It fetches the spec artifact that `scripts/spec_artifact.py` pins (`0.13.0+oscal.1.2.3`, by sha256) through
       `scripts/pinned_archive.py`.
    2. `scripts/manifest.py` validates `names.json`: the format version first (GEN-003), then its JSON Schema from the
       same artifact (with `jsonschema-rs`), the OSCAL release, the sha256 of the artifact schema, unique names, and pointers that resolve.
@@ -262,10 +262,11 @@ names it, except `__oscal_schema_version__`.
    to `tests/.corpus_cache/oscal-bindings-specs.tar.gz`, the file that `OSCAL_SPECS_ARCHIVE` names (see the hook below).
    Edit `pin.sha256` in `openspec/traceability.json`. Extract `templates/binding/bin/install.sh` from the new archive,
    and run it in the repository root with no `--archive` and no `--sha256`. The script writes `pin.archive`, the URL of
-   the release asset, and it rewrites `.githooks/pre-commit`, `AGENTS.md` above "Binding notes", and
-   `openspec/config.yaml`. The rewrite of `openspec/config.yaml` drops the entries of this binding, so compare it with
-   `git diff` and put them back. Give a status to each new requirement of `openspec/requirements.json`, run the script
-   again to refresh `badge`, and run the binding checker
+   the release asset, and it rewrites `.githooks/pre-commit` and the contract store block at the top of `AGENTS.md`,
+   above "Binding notes". It does not write `openspec/config.yaml` or `openspec/spec-ids.yaml`. The hook template has
+   no license header, so run `hatch run python scripts/headers.py --fix` after each run of the script. Give a status to
+   each new requirement of the index file `openspec/requirements.json` of the archive, run the script again to refresh
+   `badge`, run `hatch run python scripts/headers.py --fix` again, and run the binding checker
    (`node <archive>/templates/binding/bin/check-binding.mjs --contract-store <archive>`). The README sticker reads
    `badge` of the record. A test (`tests/test_binding_record.py`) fails when `pin.sha256` differs from
    `SPEC_ARTIFACT_SHA256`, or when `pin.archive` differs from the URL of the pin.
@@ -282,8 +283,10 @@ A reviewer of the pull request checks these items:
 5. CI keeps no cache of `tests/.corpus_cache/`. If a CI cache is added, it must check the archive sha256 on each hit.
 6. `pin.sha256` of the record equals `SPEC_ARTIFACT_SHA256`, and `pin.archive` equals the URL of the pin.
 7. The binding checker passes, and `badge` of the record is the text that the checker writes.
-The pre-commit hook in `.githooks/pre-commit` runs the binding checker and `openspec validate --all --strict` on the
-staged files. It needs Node.js 22 or later and `openspec` on the `PATH`. To turn it on, run
+The pre-commit hook in `.githooks/pre-commit` runs the binding checker on the staged files. When the staged files hold
+`openspec/spec-ids.yaml`, the binding uses OpenSpec, and the hook also runs `openspec validate --all --strict`. It needs
+Node.js 22 or later, and it needs `openspec` on the `PATH` only when the staged files hold that file. This repository
+commits `openspec/spec-ids.yaml`, so the hook runs `openspec validate` here. To turn it on, run
 `git config core.hooksPath .githooks` once in each clone.
 The hook reads the archive file from the environment variable `OSCAL_SPECS_ARCHIVE`. It has no default path, and it
 fails when the variable is not set or names no file. `mise.toml` sets the variable to
@@ -379,16 +382,19 @@ tests/
 ```
 
 Expected conformance failures belong to this binding, not the spec store. `tests/support/expected_failures.py` holds
-rules that read the fields of the corpus cases, each with its issue URL. `test_conformance.py` runs each case that a
-rule selects as a strict xfail, in `test_case` or in `test_case_detail`, and ignores any `known-defects` field in the
-corpus. A rule selects a case by its operation or by `expected-constraints`. A case of an operation that the binding
-does not offer fails with `OperationNotOffered`, an `AssertionError`, so its strict xfail accepts it. `test_case_detail`
+rules that read the fields of the corpus cases, each with its issue URL. `expected_failures` feeds `test_case`, and
+`expected_detail_failures` feeds `test_case_detail`. `test_conformance.py` runs each case that a rule selects as a
+strict xfail, and ignores any `known-defects` field in the corpus. A rule selects a case by its operation or by its
+fields. The current rules select the gaps of #147: each `parse` case whose `expected-version-property` is an object,
+the five literal `resolve-profile` ids, and each `parse` case that cites a PRS-026 scenario and has
+`expected-category` in the detail test. A case of an operation that the binding does not offer fails with
+`OperationNotOffered`, an `AssertionError`, so its strict xfail accepts it. `test_case_detail`
 has no item for the five operations of reference resolution, profile resolution, and remote constraints
-(`resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`, `check-remote-constraints`). The binding
-currently has no rule, so every case runs. The runner skips a case whose `yaml` field does not match the binding. When a
-fix makes a selected case pass, the run fails until you delete the rule, not a case entry. A literal case id that isn't
-in the pinned corpus also fails the run. Set `OSCAL_CORPUS_RESULTS=<file>` to write the `failed` and `expected` case ids
-of the run, the input of the store checker (`--results`). Only the controller process of pytest-xdist writes the file.
+(`resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`, `check-remote-constraints`). The runner
+skips a case whose `yaml` field does not match the binding. When a fix makes a selected case pass, the run fails until
+you delete the rule, not a case entry. A literal case id that isn't in the pinned corpus also fails the run. Set
+`OSCAL_CORPUS_RESULTS=<file>` to write the `failed` and `expected` case ids of the run, the input of the store checker
+(`--results`). Only the controller process of pytest-xdist writes the file.
 
 ## Adding an extension
 
