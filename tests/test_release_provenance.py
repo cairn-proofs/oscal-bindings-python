@@ -159,10 +159,41 @@ def test_ci_runs_every_test_of_the_suite() -> None:
     addopts = config["tool"]["pytest"]["ini_options"]["addopts"]
     for option in addopts:
         assert not option.startswith(("-k", "-m", "--deselect", "--ignore"))
+    assert config["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
 
-    scripts = config["tool"]["hatch"]["envs"]["hatch-test"]["scripts"]
+    hatch_test = config["tool"]["hatch"]["envs"]["hatch-test"]
+    assert "HATCH_TEST_ARGS" not in hatch_test.get("env-vars", {})
+    scripts = hatch_test["scripts"]
     assert scripts["run"] == "pytest{env:HATCH_TEST_ARGS:} {args}"
     assert scripts["run-cov"] == "coverage run -m pytest{env:HATCH_TEST_ARGS:} {args}"
+
+
+@pytest.mark.spec("SRF-022.01")
+def test_the_release_verifies_every_artifact_before_it_publishes() -> None:
+    """Each published artifact is downloaded from the release and verified first."""
+    release = _load_workflow(RELEASE_WORKFLOW)
+    for job_name, artifacts in (
+        ("pypi-publish", ("dist/*.whl", "dist/*.tar.gz")),
+        ("pages-deploy", ("dist/api-docs.zip",)),
+    ):
+        job = release["jobs"][job_name]
+        for step in job["steps"]:
+            assert "if" not in step, f"{job_name}: {step.get('name')} can be skipped"
+        verify = _step(release, job_name, "Verify build provenance")
+        for artifact in artifacts:
+            assert artifact in verify["run"]
+
+    pypi_download = _step(release, "pypi-publish", "Download release assets")
+    assert "gh release download" in pypi_download["run"]
+    for pattern in ('--pattern "*.whl"', '--pattern "*.tar.gz"'):
+        assert pattern in pypi_download["run"]
+
+    docs_download = _step(release, "pages-deploy", "Download API docs")
+    assert "gh release download" in docs_download["run"]
+    assert '--pattern "api-docs.zip"' in docs_download["run"]
+
+    publish = _step(release, "pypi-publish", "Publish package distributions to PyPI")
+    assert publish["with"]["attestations"] is True
 
 
 @pytest.mark.spec("SRF-022.03")
@@ -195,3 +226,33 @@ def test_the_page_gives_the_check_that_release_yml_runs() -> None:
     assert f"https://github.com/{REPOSITORY}/blob/main/docs/provenance.md" in readme
     docs_index = (ROOT / "docs" / "README.md").read_text("utf-8")
     assert "[Release provenance](provenance.md)" in docs_index
+
+
+@pytest.mark.spec("SRF-022.03")
+def test_the_page_gives_the_tagged_commit_and_rejects_a_changed_file() -> None:
+    """The page reads the repository, tag and commit, and states the digest check."""
+    page = PROVENANCE_PAGE.read_text("utf-8")
+    blocks = _fenced_blocks(page)
+
+    json_blocks = [
+        block
+        for block in blocks
+        if "gh attestation verify" in block and "--format json" in block
+    ]
+    assert json_blocks
+    for block in json_blocks:
+        assert "--jq" in block
+        for field in (
+            "sourceRepositoryURI",
+            "sourceRepositoryRef",
+            "sourceRepositoryDigest",
+        ):
+            assert field in block
+
+    commit_blocks = [block for block in blocks if "gh api " in block]
+    assert any(
+        f"repos/{REPOSITORY}/commits/v<version>" in block and "--jq .sha" in block
+        for block in commit_blocks
+    )
+    assert "Exit code 0" in page
+    assert "one changed byte fails" in page

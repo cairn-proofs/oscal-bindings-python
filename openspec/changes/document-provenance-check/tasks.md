@@ -76,5 +76,5 @@
 ## 4. Lint
 
 - [x] 4.1 Run `hatch run lint`. Verify: it exits 0.
-- [ ] 4.2 Run `hatch run release > ./tmp/release.log 2>&1; echo "EXIT: $?"`. Verify: it prints
+- [x] 4.2 Run `hatch run release > ./tmp/release.log 2>&1; echo "EXIT: $?"`. Verify: it prints
   `EXIT: 0`, and `tail ./tmp/release.log` shows no failure.
