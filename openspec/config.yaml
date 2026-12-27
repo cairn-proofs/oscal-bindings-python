@@ -1,6 +1,6 @@
 presets:
   - repo: https://github.com/cairn-proofs/openspec
-    sha: d1a197f06e796054598a3b0bebe78f6d07d2716b3f558e3a898c82f2faec8366
+    sha: 77406c8b39dd3e39ecdd9730e5f72e184fa3a6f2cacbf3d35d5d1a027d35962c
     use: [cairn-spec-driven]
 # The OpenSpec config of this binding. The shared authoring context and rules come from the preset cairn-spec-driven.
 # The binding checker of the pinned spec artifact enforces the identifier rules.
@@ -11,6 +11,7 @@ schema: spec-driven
 references:
   - id: oscal-bindings-specs
     remote: https://github.com/cairn-proofs/oscal-bindings-specs.git
+  - id: oscal-perf-benchmark
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the files.
