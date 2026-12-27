@@ -359,7 +359,6 @@ def test_the_expected_failure_rules_select_the_013_gaps() -> None:
         "resolve-profile/custom-two-sources": issue,
         "resolve-profile/marker-prop": issue,
         "resolve-profile/title-inside": issue,
-        "resolve-profile/version-bad": issue,
     }
 
 

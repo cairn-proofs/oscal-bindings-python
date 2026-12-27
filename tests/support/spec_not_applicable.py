@@ -217,23 +217,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "binding takes each canonical name from the manifest (GEN-005.02)."
     ),
     # -- profile-resolution -------------------------------------------------------
-    "PRR-027.05": (
-        "KNOWN GAP: the binding rejects a version that is not "
-        "`MAJOR.MINOR.PATCH` before it chooses the result version, so a "
-        "profile value of `abc` gives a resolution error, not the active "
-        "release. https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRR-027.06": (
-        "KNOWN GAP: the binding rejects a version part with a leading zero, so "
-        "it does not keep the profile version as the result version. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRR-041.03": (
-        "KNOWN GAP: the format check of the binding raises before the major "
-        "comparison for `2.0.0-rc1`, so the major-version rule does not give "
-        "the resolution error. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
     "PRR-053.01": (
         "KNOWN GAP: the binding reads an insert marker in any string value, "
         "including the value of a prop, and does not limit a markup value to a "

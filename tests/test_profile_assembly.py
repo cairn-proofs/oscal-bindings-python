@@ -86,10 +86,26 @@ def test_prr_027_the_comparison_reads_each_part_as_a_number() -> None:
     assert _one("1.0.9", "1.0.10")["metadata"]["oscal-version"] == "1.0.10"
 
 
-@pytest.mark.parametrize("bad", ["1.0.0-rc2", "1.2", "1.2.3.4", "1.2.x", "v1.2.3"])
-def test_prr_027_a_version_that_is_not_numeric_is_a_resolution_error(bad: str) -> None:
+@pytest.mark.parametrize("skipped", ["1.0.0-rc2", "1.2", "1.2.3.4", "1.2.x", "v1.2.3"])
+@pytest.mark.spec("PRR-027.04")
+def test_prr_027_a_version_that_is_not_comparable_is_skipped(skipped: str) -> None:
+    assert _one("1.2.3", skipped)["metadata"]["oscal-version"] == "1.2.3"
+
+
+@pytest.mark.spec("PRR-027.05")
+def test_prr_027_no_comparable_value_gives_the_active_release() -> None:
+    assert _one("abc", "1.0.0-rc2")["metadata"]["oscal-version"] == "1.2.3"
+
+
+@pytest.mark.spec("PRR-027.06")
+def test_prr_027_a_part_with_a_leading_zero_is_not_comparable() -> None:
+    assert _one("1.1.0", "1.02.0")["metadata"]["oscal-version"] == "1.1.0"
+
+
+@pytest.mark.spec("PRR-041.03")
+def test_prr_041_a_non_comparable_value_of_another_major_is_an_error() -> None:
     with pytest.raises(ob.OscalResolutionError):
-        _one("1.2.3", bad)
+        _one("2.0.0-rc1", parsed=False)
 
 
 @pytest.mark.parametrize(

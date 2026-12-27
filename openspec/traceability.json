@@ -666,9 +666,8 @@
     "expected": [
       "resolve-profile/custom-two-sources",
       "resolve-profile/marker-prop",
-      "resolve-profile/title-inside",
-      "resolve-profile/version-bad"
+      "resolve-profile/title-inside"
     ]
   },
-  "badge": "0.13.0+oscal.1.2.3 | 98% implemented | 100% pass (4 expected failures)"
+  "badge": "0.13.0+oscal.1.2.3 | 98% implemented | 100% pass (3 expected failures)"
 }

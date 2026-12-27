@@ -121,9 +121,9 @@ Shared values of the tasks:
 
 ## 5. The result version of PRR-027
 
-- [ ] 5.1 Apply [design D8](design.md#d8-prr-027-compares-only-comparable-values) in
+- [x] 5.1 Apply [design D8](design.md#d8-prr-027-compares-only-comparable-values) in
   `v1/_profile_assembly.py`, and update the `Raises` section of the `resolve_profile` docstring.
-- [ ] 5.2 In `tests/test_profile_assembly.py`, change
+- [x] 5.2 In `tests/test_profile_assembly.py`, change
   `test_prr_027_a_version_that_is_not_numeric_is_a_resolution_error` as design D13 item 1 states,
   with `@pytest.mark.spec("PRR-027.04")`. Add PRR-027.05 (profile `abc`, import `1.0.0-rc2`, result
   `1.2.3`), PRR-027.06 (profile `1.1.0`, import `1.02.0`, result `1.1.0`) and PRR-041.03 (a profile
@@ -131,9 +131,9 @@ Shared values of the tasks:
   PRR-027.05, PRR-027.06 and PRR-041.03 from `tests/support/spec_not_applicable.py`, and
   `resolve-profile/version-bad` from `_RESOLUTION_CASES` and from the rule test of
   `tests/test_corpus_runner.py`.
-- [ ] 5.3 Describe the result version and its errors in `docs/profile-resolution.md`, and correct
+- [x] 5.3 Describe the result version and its errors in `docs/profile-resolution.md`, and correct
   item 3 of "Error categories" in `docs/errors.md`, which names `MAJOR.MINOR.PATCH` as an error.
-- [ ] 5.4 Run the corpus result command, and verify that `failed` is empty and that `expected`
+- [x] 5.4 Run the corpus result command, and verify that `failed` is empty and that `expected`
   holds 3 ids. Run the record refresh command, and verify that `badge` ends with `(3 expected
   failures)`. Verify that `hatch test tests/test_profile_assembly.py tests/test_profile_resolution.py
   tests/test_corpus_runner.py tests/test_spec_coverage.py tests/test_binding_record.py`, `hatch run

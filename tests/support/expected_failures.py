@@ -40,7 +40,6 @@ _ISSUE_147 = "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
 _RESOLUTION_CASES = (
     "resolve-profile/custom-two-sources",
     "resolve-profile/title-inside",
-    "resolve-profile/version-bad",
     "resolve-profile/marker-prop",
 )
 

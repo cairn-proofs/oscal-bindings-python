@@ -262,10 +262,11 @@ def resolve_profile(
             operation then does not call the resolver for that URI.
         OscalAccessError: `document` does not hold a profile.
         OscalResolutionError: The resolved catalog is not schema-valid, an
-            import is circular, an `oscal-version` is not
-            `MAJOR.MINOR.PATCH` or has another major version than the active
-            release, or an imported document has a parse error whose declared
-            major version differs from the active release (PRR-041).
+            import is circular, an `oscal-version` has a major number other
+            than the active release, or an imported document has a parse error
+            whose declared major version differs from the active release
+            (PRR-041). A value that is not three ASCII-digit numbers with no
+            leading zero is skipped for the result version (PRR-027).
         OscalDocumentTypeMismatchError: A target is not a catalog or a profile.
         OscalParseError: The bytes of a target are not a valid OSCAL document.
             A target that has a version property with another major version
