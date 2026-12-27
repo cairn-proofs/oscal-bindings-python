@@ -50,17 +50,16 @@ package holds no schema and no translator.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any, Final
 
 import pydantic_core
 from pydantic import GetPydanticSchema, WithJsonSchema
-from pydantic_core import PydanticCustomError, SchemaValidator, core_schema
+from pydantic_core import PydanticKnownError, SchemaValidator, core_schema
 
 from oscal_bindings.v1._datetime import OscalDateTime
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from pydantic import GetCoreSchemaHandler, ValidatorFunctionWrapHandler
 
 __all__ = [
@@ -178,25 +177,43 @@ OscalEmailAddress = Annotated[
 """The datatype ``email-address``: the two patterns of the schema, then the
 control-character rule."""
 
-_DATE_TIME_ERROR_TYPE: Final = "oscal_date_time_with_timezone"
-_DATE_TIME_ERROR_MESSAGE: Final = (
-    "Input should be a date-time with a timezone that matches the OSCAL pattern"
-)
 _DATE_TIME_TEXT: Final = SchemaValidator(
     core_schema.str_schema(pattern=_DATE_TIME_PATTERN)
 )
 
 
 def _check_serialization(value: datetime) -> OscalDateTime:
-    """Match the text that a serialization writes with the pattern of the schema."""
+    """Match the text that a serialization writes with the pattern of the schema.
+
+    A value that fails gives the error of the pattern of the schema, as a string
+    that fails it does.
+    """
     text = pydantic_core.to_json(value).decode()[1:-1]
     try:
         _DATE_TIME_TEXT.validate_python(text)
     except pydantic_core.ValidationError as error:
-        raise PydanticCustomError(
-            _DATE_TIME_ERROR_TYPE, _DATE_TIME_ERROR_MESSAGE
+        raise PydanticKnownError(
+            "string_pattern_mismatch", {"pattern": _DATE_TIME_PATTERN}
         ) from error
     return OscalDateTime.from_datetime(value)
+
+
+def _python_input(value: Any, from_text: ValidatorFunctionWrapHandler) -> OscalDateTime:
+    """Check a Python input: a ``datetime`` by its serialization, else as text.
+
+    Each rejected value gives one error at the field, and the error names the rule
+    that failed: ``timezone_aware`` for a ``datetime`` with no timezone,
+    ``string_pattern_mismatch`` for the pattern of the schema,
+    ``datetime_from_date_parsing`` (and the like) for the date-time grammar of
+    PRS-019, and ``string_type`` for a value that is neither text nor a
+    ``datetime``. A JSON input gives the same errors for text.
+    """
+    if isinstance(value, datetime):
+        if value.utcoffset() is None:
+            raise PydanticKnownError("timezone_aware")
+        return _check_serialization(value)
+    result: OscalDateTime = from_text(value)
+    return result
 
 
 _FRACTION: Final = re.compile(r"T\d\d:\d\d:\d\d\.(\d+)")
@@ -229,18 +246,12 @@ def _date_time_schema(_source: Any, _handler: GetCoreSchemaHandler) -> Any:
         ),
     )
     # Python input: the same chain, or a datetime instance (never a number)
-    # whose serialization matches the pattern. The union gives one error at the
-    # field, not one for each member.
-    from_datetime = core_schema.no_info_after_validator_function(
-        _check_serialization,
-        core_schema.datetime_schema(strict=True, tz_constraint="aware"),
-    )
+    # whose serialization matches the pattern. Each rejected value gives one
+    # error, from the rule that failed.
     return core_schema.json_or_python_schema(
         json_schema=from_text,
-        python_schema=core_schema.union_schema(
-            [from_text, from_datetime],
-            custom_error_type=_DATE_TIME_ERROR_TYPE,
-            custom_error_message=_DATE_TIME_ERROR_MESSAGE,
+        python_schema=core_schema.no_info_wrap_validator_function(
+            _python_input, from_text
         ),
         # A plain ``datetime`` writes microseconds only; the text keeps the rest.
         serialization=core_schema.plain_serializer_function_ser_schema(

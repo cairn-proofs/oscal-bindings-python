@@ -44,7 +44,6 @@ pin = load_script("spec_artifact")
 translate = load_script("regex_translation").translate
 
 CR, LF, LS = "\r", "\n", "\u2028"
-DATE_TIME_ERROR_TYPE = "oscal_date_time_with_timezone"
 
 URI_CASES = [
     ("http://a", True),
@@ -211,27 +210,56 @@ class TestDateTimeWithTimezone:
         assert not _accepts_python(DATE_TIME_ADAPTER, datetime(2024, 1, 2, 3, 4, 5))  # noqa: DTZ001
 
     @pytest.mark.parametrize(
-        "value",
+        ("value", "error_type"),
         [
-            datetime(1850, 1, 1, tzinfo=UTC),
-            datetime(
-                2024, 1, 2, 3, 4, 5, tzinfo=timezone(timedelta(hours=5, minutes=17))
+            (datetime(1850, 1, 1, tzinfo=UTC), "string_pattern_mismatch"),
+            (
+                datetime(
+                    2024, 1, 2, 3, 4, 5, tzinfo=timezone(timedelta(hours=5, minutes=17))
+                ),
+                "string_pattern_mismatch",
             ),
-            datetime(2024, 1, 2, 3, 4, 5, tzinfo=None),  # noqa: DTZ001
-            1700000000,
+            (datetime(2024, 1, 2, 3, 4, 5, tzinfo=None), "timezone_aware"),  # noqa: DTZ001
+            (1700000000, "string_type"),
         ],
         ids=["year-1850", "offset-+05:17", "naive", "number"],
     )
-    def test_a_rejected_python_value_gives_one_error_of_the_datatype(
-        self, value: Any
+    def test_a_rejected_python_value_gives_one_error_of_the_failed_rule(
+        self, value: Any, error_type: str
     ) -> None:
         with pytest.raises(ValidationError) as info:
             DATE_TIME_ADAPTER.validate_python(value)
         errors = info.value.errors()
-        assert [(e["loc"], e["type"]) for e in errors] == [((), DATE_TIME_ERROR_TYPE)]
-        # The message states the constraint, not the type of the input.
-        assert "pattern" in errors[0]["msg"]
+        assert [(e["loc"], e["type"]) for e in errors] == [((), error_type)]
         assert errors[0]["type"] not in {"json_invalid", "oscal_document_type"}
+
+    @pytest.mark.parametrize("mode", ["python", "json"])
+    @pytest.mark.parametrize(
+        ("text", "error_type", "message"),
+        [
+            # The pattern of the schema accepts the two-digit year 19 as a whole
+            # year, so the date-time grammar of PRS-019 rejects the value.
+            ("19-02-29T00:00:00Z", "datetime_from_date_parsing", "valid datetime"),
+            # The leap-year branch of the pattern reads 19 as a whole year, so
+            # 1996 fails the pattern.
+            ("1996-02-29T00:00:00Z", "string_pattern_mismatch", "match pattern"),
+        ],
+        ids=["grammar", "pattern"],
+    )
+    def test_a_text_error_names_the_rule_that_failed_in_both_modes(
+        self, mode: str, text: str, error_type: str, message: str
+    ) -> None:
+        validate = (
+            DATE_TIME_ADAPTER.validate_python
+            if mode == "python"
+            else lambda value: DATE_TIME_ADAPTER.validate_json(json.dumps(value))
+        )
+        with pytest.raises(ValidationError) as info:
+            validate(text)
+        errors = info.value.errors()
+        assert [(e["loc"], e["type"]) for e in errors] == [((), error_type)]
+        assert message in errors[0]["msg"]
+        assert "OSCAL pattern" not in errors[0]["msg"]
 
 
 # --- Drift of the pattern literals (design D6) ---------------------------------
