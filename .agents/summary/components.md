@@ -73,6 +73,18 @@ Each check runs in pydantic-core with the Rust `regex` engine. The pattern liter
 | `parse_catalog`, `parse_profile`, `parse_component_definition`, `parse_system_security_plan`, `parse_assessment_plan`, `parse_assessment_results`, `parse_plan_of_action_and_milestones`, `parse_mapping_collection` | functions | Typed parsers; each `hasattr`-checks `doc.root` for the expected body attr, else raises `OscalParseError` |
 | `OscalParseError` | class | Raised on parse/validation failure; carries `.errors` (list of Pydantic error dicts) |
 
+### 2a. `v1/_versions.py` — the declared OSCAL version
+
+**Responsibility:** Implement PRS-025 once for the parsers and profile resolution.
+
+| Symbol | Purpose |
+|--------|---------|
+| `active_release()` | Reads `v1.__oscal_schema_version__` at call time |
+| `major_digits(value)` | Leading ASCII digits without leading zeros, or `None`; never converts the value with `int` |
+| `differs_in_major(value)` | Compares the major number with the active release; a value with no major number does not differ |
+| `declared_in_document(doc)` | Reads the root key and `metadata.oscal-version` of one parsed wrapper |
+| `declared_in_text(data)` | Probes the root key, body metadata, and string `oscal-version` of a failed JSON parse; ignores every other member |
+
 ## 3. `v1/extensions/document.py` — `OscalDoc` facade
 
 **Responsibility:** Uniform, type-agnostic access to any parsed OSCAL document.

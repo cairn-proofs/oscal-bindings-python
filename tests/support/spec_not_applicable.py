@@ -192,20 +192,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "The binding documents no limit on the bytes of a JSON input, so no "
         "byte limit applies to an invalid document."
     ),
-    "PRS-025.01": (
-        "KNOWN GAP: the binding reads no major number of a declared version. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRS-025.02": (
-        "KNOWN GAP: the binding reads no major number of a declared version, "
-        "so it does not distinguish a value that has none. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRS-025.03": (
-        "KNOWN GAP: the binding does not read the declared version of the "
-        "document metadata, so a revisions entry cannot change it. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
     "PRS-026.06": (
         "KNOWN GAP: the binding does not read the declared version, so it does "
         "not distinguish a revisions entry of another major version from the "

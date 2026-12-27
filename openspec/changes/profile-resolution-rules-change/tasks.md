@@ -15,7 +15,7 @@ Shared values of the tasks:
 
 ## 1. Planning commit
 
-- [ ] 1.1 Check that `git branch --show-current` names the branch of issue #147, not `main`. Commit
+- [x] 1.1 Check that `git branch --show-current` names the branch of issue #147, not `main`. Commit
   `openspec/changes/profile-resolution-rules-change/` as the first commit of the branch, with the
   message `Plan the declared OSCAL version and the 0.13.0 profile rules (#147), not tested: planning
   artifacts only`. Verify that `git status --porcelain --
@@ -23,7 +23,7 @@ Shared values of the tasks:
 
 ## 2. Baseline of the failed parse
 
-- [ ] 2.1 Before any change under `src/`, write `tmp/bench_declared_version.py` (not committed). It
+- [x] 2.1 Before any change under `src/`, write `tmp/bench_declared_version.py` (not committed). It
   reads `tests/.corpus_cache/oscal-content-78650f02ad9321bb7b817846f8fbd4f2bcd620de/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json`
   and prints the median of 15 runs of `parse_oscal(bytes)`, with the GC enabled and with the GC
   disabled, for 3 inputs ([design D14](design.md#d14-the-record-the-documents-and-the-measured-cost)):
@@ -34,11 +34,11 @@ Shared values of the tasks:
 
 ## 3. The declared version module
 
-- [ ] 3.1 Add `src/oscal_bindings/v1/_versions.py` with the functions and the probe models of
+- [x] 3.1 Add `src/oscal_bindings/v1/_versions.py` with the functions and the probe models of
   [design D1](design.md#d1-one-private-module-defines-the-declared-version). Add the line of the
   module to the directory map of `AGENTS.md` (outside the contract store block) and to
   `.agents/summary/components.md`. Run `hatch run python scripts/headers.py --fix`.
-- [ ] 3.2 Add `tests/test_versions.py`. It cites with `@pytest.mark.spec` PRS-025.01 (the 6 values
+- [x] 3.2 Add `tests/test_versions.py`. It cites with `@pytest.mark.spec` PRS-025.01 (the 6 values
   and their major digit strings, and a value of 5000 digits, which gives a digit string and no error),
   PRS-025.02 (`abc` gives `None`, and so does a value with a non-ASCII digit such as `١.0.0`) and
   PRS-025.03 (`declared_in_document` of a parsed catalog and `declared_in_text` of its text give
@@ -50,7 +50,7 @@ Shared values of the tasks:
   and PRS-025.03 from `tests/support/spec_not_applicable.py`. Verify that `hatch test
   tests/test_versions.py tests/test_headers.py tests/test_spec_coverage.py`, `hatch run lint` and
   `hatch run typing` pass.
-- [ ] 3.3 Commit groups 2 and 3 (the script of 2.1 stays uncommitted) and verify with `git status
+- [x] 3.3 Commit groups 2 and 3 (the script of 2.1 stays uncommitted) and verify with `git status
   --porcelain -- src tests AGENTS.md .agents` that no changed file of the group is left.
 
 ## 4. The parse check, the version property and PRR-041
