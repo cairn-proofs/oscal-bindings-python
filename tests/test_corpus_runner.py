@@ -356,16 +356,14 @@ def test_the_expected_failure_rules_select_the_013_gaps() -> None:
     ]
     issue = "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
     assert expected_failures(cases) == {
-        "v": issue,
         "resolve-profile/custom-two-sources": issue,
-        "resolve-profile/major-schema-fault": issue,
         "resolve-profile/marker-prop": issue,
         "resolve-profile/title-inside": issue,
         "resolve-profile/version-bad": issue,
     }
 
 
-def test_the_detail_rule_selects_only_parse_cases_with_a_category_and_prs026() -> None:
+def test_the_detail_rule_is_empty_after_the_parse_rules_pass() -> None:
     cases = [
         {
             "id": "selected",
@@ -391,9 +389,7 @@ def test_the_detail_rule_selects_only_parse_cases_with_a_category_and_prs026() -
             "requirements": ["PRS-026.02"],
         },
     ]
-    assert expected_detail_failures(cases) == {
-        "selected": "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    }
+    assert expected_detail_failures(cases) == {}
 
 
 # --- The adapters with fake operations ---------------------------------------

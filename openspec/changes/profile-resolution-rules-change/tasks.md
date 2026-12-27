@@ -55,7 +55,7 @@ Shared values of the tasks:
 
 ## 4. The parse check, the version property and PRR-041
 
-- [ ] 4.1 In `v1/parser.py`, add `OscalDeclaredVersion` and the keyword `version` of
+- [x] 4.1 In `v1/parser.py`, add `OscalDeclaredVersion` and the keyword `version` of
   `OscalParseError` ([design D3](design.md#d3-the-version-property-is-the-attribute-version-an-oscaldeclaredversion-or-none)).
   Add the check and the entry of [design D2](design.md#d2-the-parse-check-runs-after-the-duplicate-key-scan-and-before-the-constraint-check)
   to `_parse_json` and `validate_oscal`, and the property rule of
@@ -64,14 +64,14 @@ Shared values of the tasks:
   Update the docstrings of `OscalParseError`, `parse_oscal` and `validate_oscal`. Re-export
   `OscalDeclaredVersion` from `v1/__init__.py` (import and `__all__`) and from
   `src/oscal_bindings/parser.py`.
-- [ ] 4.2 Set `version` in `_check_target` of `v1/reference_resolution.py` (D5), and pass the
+- [x] 4.2 Set `version` in `_check_target` of `v1/reference_resolution.py` (D5), and pass the
   version to `_failure` of `v1/extensions/_yaml_loader.py`
   ([design D6](design.md#d6-a-yaml-parse-uses-the-property-of-its-derived-json-text)).
-- [ ] 4.3 In `_read_import` of `v1/profile_resolution.py`, turn a parse error of another major
+- [x] 4.3 In `_read_import` of `v1/profile_resolution.py`, turn a parse error of another major
   version into `OscalResolutionError`, raised after the `except` block
   ([design D7](design.md#d7-resolve_profile-turns-a-parse-error-of-another-major-version-into-a-resolution-error)).
   Update the `Raises` section of the `resolve_profile` docstring.
-- [ ] 4.4 Add the tests of the parse rules. Mark each contract scenario with `@pytest.mark.spec`,
+- [x] 4.4 Add the tests of the parse rules. Mark each contract scenario with `@pytest.mark.spec`,
   and name each binding-local scenario (ERT, PEE, PSL) in the docstring of its test
   ([design D13](design.md#d13-tests-that-change-and-tests-that-are-new) item 6). In
   `tests/test_parser.py`: PEE-003.01 to PEE-003.03,
@@ -84,7 +84,7 @@ Shared values of the tasks:
   `tests/test_yaml_io.py`: ERT-006.03. In `tests/test_constraint_failures.py`: a catalog of
   `2.0.0` with `bogus_property()` has one entry of `type` `oscal_version_major` and no entry with
   `id` ([design D12](design.md#d12-no-code-for-prr-003-prr-029-prr-033-prr-046-prr-051-and-cns-017)).
-- [ ] 4.5 Add the tests of PRR-041. Add the keyword `parsed: bool = True` to `resolve_model` and
+- [x] 4.5 Add the tests of PRR-041. Add the keyword `parsed: bool = True` to `resolve_model` and
   `resolve` of `tests/support/profiles.py`. With `parsed=False` they give the profile as
   `OscalDocument.model_validate` of the dict. Use it in
   `test_prr_041_a_major_version_that_differs_is_a_resolution_error` and in the last assertion of
@@ -92,14 +92,14 @@ Shared values of the tasks:
   `tests/test_profile_resolution.py`, add an imported catalog with the `oscal-version`
   `"1" * 5000 + ".0.0"` (it raises `OscalResolutionError`), PSL-006.05, ERT-006.05 and PRR-041.05 (an imported catalog
   of `2.0.0` with 250 nested arrays raises `OscalParseError` with `limit` `json_depth`).
-- [ ] 4.6 Replace the body of `_version_property` in `tests/test_conformance.py`, as
+- [x] 4.6 Replace the body of `_version_property` in `tests/test_conformance.py`, as
   [design D13](design.md#d13-tests-that-change-and-tests-that-are-new) item 3 states. In
   `tests/support/expected_failures.py`, remove the rule of the `expected-version-property` object,
   the detail rule of PRS-026 (`expected_detail_failures` returns `{}`), and
   `resolve-profile/major-schema-fault` from `_RESOLUTION_CASES`. Update the module docstring and the
   two rule tests of `tests/test_corpus_runner.py` to match. In `tests/support/spec_not_applicable.py`,
   remove the records of PRS-026.06, PRS-027.06 and PRR-041.05.
-- [ ] 4.7 In `openspec/traceability.json`, set `implemented` for PRS-025, PRS-026 and PRS-027, and
+- [x] 4.7 In `openspec/traceability.json`, set `implemented` for PRS-025, PRS-026 and PRS-027, and
   add the parse citations and the entry `OscalDeclaredVersion` of design D14 item 1. In
   `test_record_statuses_and_resolve_profile_citation_match_the_pin_move` of
   `tests/test_binding_record.py`, expect 184 `implemented`, 3 `not-implemented` and 2
@@ -108,11 +108,11 @@ Shared values of the tasks:
   `resolve-profile/custom-two-sources`, `title-inside`, `version-bad` and `marker-prop`. Run the
   record refresh command, and verify that `badge` is `0.13.0+oscal.1.2.3 | 98% implemented | 100%
   pass (4 expected failures)`.
-- [ ] 4.8 Document the parse rules: the version check, the entry and the attribute `version` in
+- [x] 4.8 Document the parse rules: the version check, the entry and the attribute `version` in
   `docs/errors.md` and `docs/parsing.md` (a **Breaking change** line, as for the constraint check),
   the YAML rule of D6 in `docs/yaml.md`, the imported-document rule of D7 in the Errors section of
   `docs/profile-resolution.md`, and `OscalParseError.version` in `.agents/summary/interfaces.md`.
-- [ ] 4.9 Verify that `hatch test tests/test_parser.py tests/test_yaml_io.py
+- [x] 4.9 Verify that `hatch test tests/test_parser.py tests/test_yaml_io.py
   tests/test_constraint_failures.py tests/test_profile_assembly.py tests/test_profile_resolution.py
   tests/test_reference_resolution.py tests/test_document.py tests/test_corpus_runner.py
   tests/test_spec_coverage.py tests/test_traceability.py tests/test_binding_record.py

@@ -53,9 +53,11 @@ def _links(*uuids: str) -> list[dict[str, str]]:
     return [{"href": f"#{item}", "rel": "reference"} for item in uuids]
 
 
-def _one(version: str, imported: str = "1.2.3", **members: Any) -> dict[str, Any]:
+def _one(
+    version: str, imported: str = "1.2.3", *, parsed: bool = True, **members: Any
+) -> dict[str, Any]:
     document = profile(include_all(), oscal_version=version, **members)
-    return resolve(document, recorder(c=catalog(oscal_version=imported)))
+    return resolve(document, recorder(c=catalog(oscal_version=imported)), parsed=parsed)
 
 
 # --- the oscal-version -----------------------------------------------------------
@@ -98,7 +100,7 @@ def test_prr_041_a_major_version_that_differs_is_a_resolution_error(
     own: str, imported: str
 ) -> None:
     with pytest.raises(ob.OscalResolutionError):
-        _one(own, imported)
+        _one(own, imported, parsed=False)
 
 
 def test_prr_027_the_active_release_is_read_at_call_time(
@@ -109,7 +111,7 @@ def test_prr_027_the_active_release_is_read_at_call_time(
     assert _one("1.0.0", "1.0.5")["metadata"]["oscal-version"] == "1.0.5"
     monkeypatch.setattr(v1, "__oscal_schema_version__", "2.0.0")
     with pytest.raises(ob.OscalResolutionError):
-        _one("1.0.0", "1.0.0")
+        _one("1.0.0", "1.0.0", parsed=False)
 
 
 # --- the metadata ----------------------------------------------------------------

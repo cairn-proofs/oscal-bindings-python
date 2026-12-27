@@ -144,10 +144,22 @@ def resolve_model(
     resolver: Recorder,
     base_uri: str | None = BASE,
     timestamp: str = TIMESTAMP,
+    *,
+    parsed: bool = True,
 ) -> ob.Catalog:
-    """Resolve a profile document and give the `Catalog` model."""
-    parsed = ob.parse_oscal(json.dumps(document))
-    return ob.resolve_profile(parsed, base_uri, resolver, timestamp)
+    """Resolve a profile document and give the `Catalog` model.
+
+    With ``parsed=False`` the profile goes to `OscalDocument.model_validate`
+    instead of the parse operation. That reaches the PRR-041 checks for a
+    profile whose declared major version differs from the active release,
+    which `parse_oscal` rejects first.
+    """
+    parsed_document = (
+        ob.parse_oscal(json.dumps(document))
+        if parsed
+        else ob.OscalDocument.model_validate(document)
+    )
+    return ob.resolve_profile(parsed_document, base_uri, resolver, timestamp)
 
 
 def resolve(
@@ -155,9 +167,11 @@ def resolve(
     resolver: Recorder,
     base_uri: str | None = BASE,
     timestamp: str = TIMESTAMP,
+    *,
+    parsed: bool = True,
 ) -> dict[str, Any]:
     """Resolve a profile document and give the catalog as a `dict`."""
-    result = resolve_model(document, resolver, base_uri, timestamp)
+    result = resolve_model(document, resolver, base_uri, timestamp, parsed=parsed)
     value: dict[str, Any] = json.loads(result.model_dump_json())
     return value
 

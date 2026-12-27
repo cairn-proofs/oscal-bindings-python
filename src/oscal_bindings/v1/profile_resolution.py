@@ -41,11 +41,14 @@ from oscal_bindings.v1._profile_assembly import (
 from oscal_bindings.v1._profile_import import Imported, Obj, import_target
 from oscal_bindings.v1._profile_merge import merge
 from oscal_bindings.v1._profile_modify import apply_modify
+from oscal_bindings.v1._versions import differs_in_major
 from oscal_bindings.v1.extensions.document import OscalAccessError
-from oscal_bindings.v1.models import Catalog, ProfileDocument
+from oscal_bindings.v1.models import Catalog, OscalDocument, ProfileDocument
+from oscal_bindings.v1.parser import OscalParseError
 from oscal_bindings.v1.reference_resolution import (
     _check_base_uri,
     _document_wrapper,
+    _ImportOwner,
     _json_value,
     _ResolutionContext,
     _resolve_import_owner,
@@ -113,6 +116,31 @@ def _body_dict(wrapper: Any) -> Obj:
     return body  # type: ignore[no-any-return]
 
 
+def _read_import_target(
+    wrapper: ProfileDocument,
+    base: str | None,
+    owner: _ImportOwner,
+    context: _ResolutionContext,
+) -> tuple[OscalDocument, str | None]:
+    """Read one import target, applying the major-version rule of PRR-041.
+
+    A parse error that carries the version property of another major version
+    becomes a resolution error. Each other parse error propagates. The new
+    error is raised after the ``except`` block, so it holds no cause or context.
+    """
+    try:
+        return _resolve_import_owner(wrapper, base, owner, context)
+    except OscalParseError as exc:
+        version = exc.version
+        if version is None or not differs_in_major(version.declared):
+            raise
+    msg = (
+        f"the imported document declares OSCAL version {version.declared!r}, "
+        f"whose major version differs from the active release {version.release!r}"
+    )
+    raise OscalResolutionError(msg)
+
+
 def _read_import(
     wrapper: ProfileDocument,
     base: str | None,
@@ -123,7 +151,7 @@ def _read_import(
     """Read one import, and resolve its target if it is a profile (PRR-003)."""
     state.last_read = None
     owner = wrapper.profile.imports[index]
-    target, target_base = _resolve_import_owner(wrapper, base, owner, state.context)
+    target, target_base = _read_import_target(wrapper, base, owner, state.context)
     root = target.root
     body = _body_dict(root)
     version = body.get("metadata", {}).get("oscal-version")
@@ -234,11 +262,14 @@ def resolve_profile(
             operation then does not call the resolver for that URI.
         OscalAccessError: `document` does not hold a profile.
         OscalResolutionError: The resolved catalog is not schema-valid, an
-            import is circular, or an `oscal-version` is not
+            import is circular, an `oscal-version` is not
             `MAJOR.MINOR.PATCH` or has another major version than the active
-            release.
+            release, or an imported document has a parse error whose declared
+            major version differs from the active release (PRR-041).
         OscalDocumentTypeMismatchError: A target is not a catalog or a profile.
         OscalParseError: The bytes of a target are not a valid OSCAL document.
+            A target that has a version property with another major version
+            gives `OscalResolutionError` instead.
         OscalIntegrityError: A supported hash does not match the content.
         OscalReadError: The resolver fails or returns a malformed result.
         FileNotFoundError: The resolver reports no target, or a fragment names

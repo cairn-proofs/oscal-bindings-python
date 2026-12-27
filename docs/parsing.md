@@ -29,6 +29,14 @@ A document that conforms to the schema can still fail a rule of the constraint m
 
 **Breaking change:** a document that fails a constraint used to parse. It now raises `OscalParseError`.
 
+## The declared version
+
+Every parse operation reads `metadata.oscal-version` as the declared version when the input names one document type and the value is a string. A `revisions` entry does not supply it. A declared major number other than the major of the active release raises `OscalParseError` with one entry whose `type` is `oscal_version_major` and whose `location` is `$['<document>']['metadata']['oscal-version']`. A value with no major number, such as `abc`, is accepted. `validate_oscal` returns `False` for another major number and `True` for a value with no major number.
+
+The parse error has the attribute `version`. When it is not `None`, it is an `OscalDeclaredVersion` with `declared` and `release`. The conditions and the exclusions are in [Errors](errors.md#the-declared-oscal-version).
+
+**Breaking change:** a document with a declared major version other than the active one used to parse. It now raises `OscalParseError`.
+
 ## Typed parser functions
 
 Each OSCAL document type has a dedicated parser:
@@ -101,4 +109,4 @@ if validate_oscal(json_string):
     print("Valid OSCAL document")
 ```
 
-`validate_oscal` checks the schema and the constraint manifest. It returns `False` for a document that fails either one, and it raises no error.
+`validate_oscal` checks the schema and the constraint manifest. It returns `False` for a document that fails either one, and it raises no error. It also returns `False` for a document whose declared major version differs from the active release.

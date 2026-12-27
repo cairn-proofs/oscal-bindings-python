@@ -356,13 +356,13 @@ def _parse_error(case: dict[str, Any], src: Path) -> OscalParseError:
 
 
 def _version_property(error: OscalParseError) -> dict[str, Any] | None:
-    """Return the declared OSCAL version of a parse error, or ``None``.
-
-    The binding does not read the declared version yet (#147), so no error has a
-    version property. #147 replaces the body of this helper.
-    """
-    del error
-    return None
+    """Return the version property of a parse error in the corpus shape."""
+    if error.version is None:
+        return None
+    return {
+        "declared": error.version.declared,
+        "release": error.version.release,
+    }
 
 
 def _parse(case: dict[str, Any], src: Path) -> None:

@@ -155,6 +155,9 @@ def test_yaml_operations_cite_the_contract_requirements() -> None:
         "PRS-015",
         "PRS-021",
         "PRS-022",
+        "PRS-025",
+        "PRS-026",
+        "PRS-027",
     ]
     file_op = by_name["parse_oscal_yaml_file"]
     assert file_op.get("requirements") == [
@@ -163,6 +166,9 @@ def test_yaml_operations_cite_the_contract_requirements() -> None:
         "PRS-015",
         "PRS-021",
         "PRS-022",
+        "PRS-025",
+        "PRS-026",
+        "PRS-027",
     ]
     assert by_name["serialize_oscal_yaml"].get("requirements") == ["YML-008"]
     typed = (

@@ -192,18 +192,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "The binding documents no limit on the bytes of a JSON input, so no "
         "byte limit applies to an invalid document."
     ),
-    "PRS-026.06": (
-        "KNOWN GAP: the binding does not read the declared version, so it does "
-        "not distinguish a revisions entry of another major version from the "
-        "declared version. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRS-027.06": (
-        "KNOWN GAP: the binding has no version property to withhold from a "
-        "limit error. #147 adds the property and the check that a limit error "
-        "does not carry it. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
     # -- element-validation -------------------------------------------------------
     "ELV-004.01": (
         "The scenario starts from a binding that documents a failure limit for element "
@@ -244,12 +232,6 @@ NOT_APPLICABLE: dict[str, str] = {
         "KNOWN GAP: the format check of the binding raises before the major "
         "comparison for `2.0.0-rc1`, so the major-version rule does not give "
         "the resolution error. "
-        "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
-    ),
-    "PRR-041.05": (
-        "KNOWN GAP: the major-version check of the binding gives a resolution "
-        "error to an imported document of another major version that parsed, "
-        "and no test covers the limit case. "
         "https://github.com/cairn-proofs/oscal-bindings-python/issues/147"
     ),
     "PRR-053.01": (

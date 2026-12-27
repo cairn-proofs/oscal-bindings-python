@@ -23,12 +23,11 @@ literal case id that isn't in the pinned corpus also fails the run.
 
 ``expected_failures`` feeds ``test_case``; ``expected_detail_failures`` feeds
 ``test_case_detail``. Each rule gives the URL of the issue that fixes the gap.
-The rules select the gaps of the 0.13.0 pin: the declared OSCAL version of a
-parse error (#147), and the changed rules of profile resolution (#147). The
-detail cases cite a PRS-026 scenario and have ``expected-category``: the binding
-accepts each declared major version, so ``test_case_detail`` reaches no failure
-entry. ``test_case_detail`` has no item for the five operations of reference
-resolution, profile resolution, and remote constraints.
+The rules select the remaining gaps of the 0.13.0 profile-resolution rules
+(#147). A parse case no longer has an expected-failure rule: the binding reads
+the declared version and gives the version property. ``test_case_detail`` has
+no item for the five operations of reference resolution, profile resolution,
+and remote constraints.
 """
 
 from __future__ import annotations
@@ -42,7 +41,6 @@ _RESOLUTION_CASES = (
     "resolve-profile/custom-two-sources",
     "resolve-profile/title-inside",
     "resolve-profile/version-bad",
-    "resolve-profile/major-schema-fault",
     "resolve-profile/marker-prop",
 )
 
@@ -50,35 +48,14 @@ _RESOLUTION_CASES = (
 def expected_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
     """Map the id of each case that ``test_case`` fails to its issue.
 
-    Two rules of #147 select the cases. A ``parse`` case whose
-    ``expected-version-property`` is an object fails, because the binding has no
-    version property. Each literal ``resolve-profile`` id of
-    ``_RESOLUTION_CASES`` fails on a changed profile resolution rule.
+    One rule of #147 selects the literal ``resolve-profile`` ids of
+    ``_RESOLUTION_CASES``.
     """
-    selected = {
-        case["id"]: _ISSUE_147
-        for case in cases
-        if case["operation"] == "parse"
-        and isinstance(case.get("expected-version-property"), dict)
-    }
-    selected.update(dict.fromkeys(_RESOLUTION_CASES, _ISSUE_147))
-    return selected
+    del cases
+    return dict.fromkeys(_RESOLUTION_CASES, _ISSUE_147)
 
 
 def expected_detail_failures(cases: list[dict[str, Any]]) -> dict[str, str]:
-    """Map the id of each case that ``test_case_detail`` fails to its issue.
-
-    A ``parse`` case that cites a PRS-026 scenario and has ``expected-category``
-    fails its location comparison until #147: the binding accepts the declared
-    major version, so the detail run reaches no failure entries.
-    """
-    return {
-        case["id"]: _ISSUE_147
-        for case in cases
-        if case["operation"] == "parse"
-        and "expected-category" in case
-        and any(
-            requirement.startswith("PRS-026.")
-            for requirement in case.get("requirements", [])
-        )
-    }
+    """Return no expected detail failure: the parse rules of #147 now pass."""
+    del cases
+    return {}

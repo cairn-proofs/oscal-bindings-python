@@ -88,10 +88,14 @@ target against the schema only: a target that fails the manifest still resolves.
 1. `OscalAccessError`: the document is not a profile.
 2. `OscalReferenceError`: the base URI is not an absolute URI, or an `href` cannot resolve.
 3. `OscalResolutionError`: the result, or the catalog that an imported profile resolves to, is not schema-valid. This
-   error also reports an import cycle, an `oscal-version` that is not `MAJOR.MINOR.PATCH`, and a major version that
-   differs from the active release. When a schema check fails, the `ValidationError` is the cause of the error.
+   error also reports an import cycle, an `oscal-version` that is not `MAJOR.MINOR.PATCH`, a major version that
+   differs from the active release, and an imported document whose parse error carries the version property of another
+   major version (PRR-041). The last error has no cause and no context. When a schema check fails, the
+   `ValidationError` is the cause of the error.
 4. The classes of [reference resolution](reference-resolution.md) for each other import failure: `FileNotFoundError`,
-   `OscalReadError`, `OscalIntegrityError`, `OscalParseError`, and `OscalDocumentTypeMismatchError`.
+   `OscalReadError`, `OscalIntegrityError`, `OscalParseError`, and `OscalDocumentTypeMismatchError`. An imported
+   document whose parse error has a `version` with another major version gives `OscalResolutionError` instead of
+   `OscalParseError`.
 
 A cycle is a profile that imports itself, directly or through other profiles. The operation reports it before it calls
 the resolver for a URI that a profile on the import chain already holds, and after it reads a target with the `uuid`

@@ -1360,3 +1360,12 @@ class TestNoSecondScan:
         assert parse_oscal_yaml(_component_with_start("1")) is not None
         with pytest.raises(OscalParseError):
             parse_oscal_yaml(_component_with_start("0x10"))
+
+
+def test_ert_006_03_a_yaml_parse_carries_the_version_property() -> None:
+    """ERT-006.03: the version property comes from the derived JSON text."""
+    text = HEAD.replace("oscal-version: 1.2.3", "oscal-version: 2.0.0")
+    with pytest.raises(OscalParseError) as info:
+        parse_oscal_yaml(text)
+
+    assert info.value.version == ob.OscalDeclaredVersion("2.0.0", "1.2.3")
