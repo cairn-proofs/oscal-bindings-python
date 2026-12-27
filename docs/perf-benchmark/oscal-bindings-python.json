@@ -1,0 +1,521 @@
+{
+  "benchmarkVersion": "0.2.0",
+  "benchmarkCommit": "f39adf8d0407f9a4105b5a822c42c2034d9cd4f1",
+  "generatedAt": "2026-12-27T04:17:28Z",
+  "tool": {
+    "name": "oscal-bindings",
+    "version": "0.7.0",
+    "url": "https://github.com/cairn-proofs/oscal-bindings-python",
+    "commit": "4e00a4552cda64c119ab2a39e02930f29e5930f7"
+  },
+  "runtime": {
+    "language": "Python",
+    "version": "CPython 3.14.8"
+  },
+  "host": {
+    "os": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "arch": "arm64",
+    "cpu": "Apple M4 Max",
+    "cores": 16,
+    "memoryBytes": 68719476736
+  },
+  "results": [
+    {
+      "operation": "load",
+      "input": "catalog",
+      "format": "json",
+      "inputSha256": "64ca6b4161de51ab6af098a7d101d326f14c95e1abf721396cd8a049e8115eeb",
+      "outcome": "ok",
+      "firstCallMs": 289.132,
+      "batchSize": 1,
+      "samplesMs": [
+        227.765708,
+        221.619458,
+        219.85875,
+        224.417041,
+        225.671875,
+        229.593917,
+        227.943,
+        227.426541,
+        225.610125,
+        225.870708
+      ],
+      "medianMs": 225.77129150000002,
+      "memory": {
+        "beforeBytes": 61538304,
+        "peakBytes": 194248704
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "partial"
+      },
+      "lazy": false,
+      "threads": 1,
+      "checksNote": "The binding evaluates constraints.json of oscal-bindings-specs 0.13.0+oscal.1.2.3, not of v0.14.0+oscal.1.2.3. The entries that differ between the two releases are not evaluated as the benchmark release defines them."
+    },
+    {
+      "operation": "load",
+      "input": "catalog",
+      "format": "yaml",
+      "inputSha256": "cf93aa4bea5ad13c46c045c4a92c7dac605f99355ebc215567fcd5a78c6e90ac",
+      "outcome": "ok",
+      "firstCallMs": 806.867583,
+      "batchSize": 1,
+      "samplesMs": [
+        743.181208,
+        750.330209,
+        747.304958,
+        743.387542,
+        752.790041,
+        738.228334,
+        751.026875,
+        750.423166,
+        747.184042,
+        749.919084
+      ],
+      "medianMs": 748.612021,
+      "memory": {
+        "beforeBytes": 58654720,
+        "peakBytes": 192692224
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "partial"
+      },
+      "lazy": false,
+      "threads": 1,
+      "checksNote": "The binding evaluates constraints.json of oscal-bindings-specs 0.13.0+oscal.1.2.3, not of v0.14.0+oscal.1.2.3. The entries that differ between the two releases are not evaluated as the benchmark release defines them.",
+      "outcomeNote": "PyYAML 6.0.3, with libyaml"
+    },
+    {
+      "operation": "load-invalid",
+      "input": "catalog-invalid-early",
+      "format": "json",
+      "inputSha256": "53d1ada66d815d52ca01576869b6f9e308691dd8778fd75b769c2d1cad70a39e",
+      "outcome": "ok",
+      "firstCallMs": 95.919875,
+      "batchSize": 1,
+      "samplesMs": [
+        92.964125,
+        92.030875,
+        89.500875,
+        89.486833,
+        89.676916,
+        87.614042,
+        89.411125,
+        89.65525,
+        89.029084,
+        91.04075
+      ],
+      "medianMs": 89.57806249999999,
+      "errorsReported": 1,
+      "memory": {
+        "beforeBytes": 61784064,
+        "peakBytes": 133398528
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "none",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "errorMode": "all"
+    },
+    {
+      "operation": "load-invalid",
+      "input": "catalog-invalid-early",
+      "format": "yaml",
+      "inputSha256": "9757b1f14ed7478dd324b7970f47fc871dea3ede6711da4eb8ccf668fbe387e3",
+      "outcome": "ok",
+      "firstCallMs": 675.399625,
+      "batchSize": 1,
+      "samplesMs": [
+        634.54575,
+        640.955917,
+        642.75525,
+        634.68125,
+        637.1915,
+        649.093458,
+        639.485458,
+        642.332959,
+        640.41875,
+        646.883209
+      ],
+      "medianMs": 640.6873335,
+      "errorsReported": 1,
+      "memory": {
+        "beforeBytes": 58687488,
+        "peakBytes": 148619264
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "errorMode": "all",
+      "outcomeNote": "PyYAML 6.0.3, with libyaml"
+    },
+    {
+      "operation": "load-invalid",
+      "input": "catalog-invalid-late",
+      "format": "json",
+      "inputSha256": "03eac20193a07ee5c7ce1b14abcbd79eba2b2c6e395f23b828eabd9fdff77e5a",
+      "outcome": "ok",
+      "firstCallMs": 94.523708,
+      "batchSize": 1,
+      "samplesMs": [
+        86.895958,
+        87.967875,
+        88.772792,
+        90.561917,
+        90.052459,
+        91.637708,
+        89.04725,
+        89.933708,
+        90.226209,
+        89.825834
+      ],
+      "medianMs": 89.879771,
+      "errorsReported": 1,
+      "memory": {
+        "beforeBytes": 61538304,
+        "peakBytes": 135823360
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "none",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "errorMode": "all"
+    },
+    {
+      "operation": "load-invalid",
+      "input": "catalog-invalid-late",
+      "format": "yaml",
+      "inputSha256": "8c6c1f22f51cc41e77d357e2937bc26a490f5362cf6531c4877bf5b92f3e2dd8",
+      "outcome": "ok",
+      "firstCallMs": 667.31925,
+      "batchSize": 1,
+      "samplesMs": [
+        636.766375,
+        641.373042,
+        647.164541,
+        638.989417,
+        639.595417,
+        634.697209,
+        633.068583,
+        630.419,
+        642.61875,
+        638.915959
+      ],
+      "medianMs": 638.9526880000001,
+      "errorsReported": 1,
+      "memory": {
+        "beforeBytes": 58605568,
+        "peakBytes": 148602880
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "errorMode": "all",
+      "outcomeNote": "PyYAML 6.0.3, with libyaml"
+    },
+    {
+      "operation": "load-invalid",
+      "input": "catalog-invalid-many",
+      "format": "json",
+      "inputSha256": "b632ccd92aecee762048bef4a328fdbee136c421907b7609bebf31e2292e7461",
+      "outcome": "ok",
+      "firstCallMs": 100.154041,
+      "batchSize": 1,
+      "samplesMs": [
+        94.319541,
+        94.598458,
+        95.714417,
+        95.847875,
+        95.837417,
+        95.205042,
+        95.429792,
+        95.426292,
+        94.968292,
+        93.881625
+      ],
+      "medianMs": 95.315667,
+      "errorsReported": 324,
+      "memory": {
+        "beforeBytes": 61898752,
+        "peakBytes": 167297024
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "none",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "errorMode": "all"
+    },
+    {
+      "operation": "load-invalid",
+      "input": "catalog-invalid-many",
+      "format": "yaml",
+      "inputSha256": "30ed1b86740c148ee5248d9202541840512fb882334385da0ce49c5de5ca8a8d",
+      "outcome": "ok",
+      "firstCallMs": 677.18325,
+      "batchSize": 1,
+      "samplesMs": [
+        631.908292,
+        636.329125,
+        635.503834,
+        631.886916,
+        626.9495,
+        626.461625,
+        634.15875,
+        631.895791,
+        627.842167,
+        629.291458
+      ],
+      "medianMs": 631.8913535,
+      "errorsReported": 324,
+      "memory": {
+        "beforeBytes": 58638336,
+        "peakBytes": 157974528
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "errorMode": "all",
+      "outcomeNote": "PyYAML 6.0.3, with libyaml"
+    },
+    {
+      "operation": "resolve-profile",
+      "input": "profile-low",
+      "format": "json",
+      "inputSha256": "cfd4f5d9a192eb42dc04b745d82f95a85926a2a85a45418034a380a42bda9424",
+      "outcome": "ok",
+      "firstCallMs": 233.181834,
+      "batchSize": 1,
+      "samplesMs": [
+        208.633208,
+        205.313709,
+        204.925708,
+        205.966667,
+        207.110083,
+        207.896584,
+        208.498916,
+        207.284792,
+        208.10275,
+        207.528459
+      ],
+      "medianMs": 207.40662550000002,
+      "memory": {
+        "beforeBytes": 66928640,
+        "peakBytes": 174964736
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1
+    },
+    {
+      "operation": "resolve-profile",
+      "input": "profile-low",
+      "format": "yaml",
+      "inputSha256": "824350c19dc21a5d78bc1544973af253c822b5b3b3405845c056c575d877352f",
+      "outcome": "ok",
+      "firstCallMs": 729.459583,
+      "batchSize": 1,
+      "samplesMs": [
+        749.693209,
+        755.94075,
+        743.5305,
+        750.028542,
+        756.000916,
+        751.45675,
+        750.577458,
+        748.522167,
+        752.261375,
+        747.115833
+      ],
+      "medianMs": 750.303,
+      "memory": {
+        "beforeBytes": 67125248,
+        "peakBytes": 194117632
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "outcomeNote": "PyYAML 6.0.3, with libyaml"
+    },
+    {
+      "operation": "resolve-profile",
+      "input": "profile-moderate",
+      "format": "json",
+      "inputSha256": "e3a0f11237cfaac24dfcf1586e07683f17423757fd84208deb33196b12e8f590",
+      "outcome": "ok",
+      "firstCallMs": 267.907458,
+      "batchSize": 1,
+      "samplesMs": [
+        246.268375,
+        244.283458,
+        242.799833,
+        242.674416,
+        243.180708,
+        242.649917,
+        242.148209,
+        245.674375,
+        242.638042,
+        242.620959
+      ],
+      "medianMs": 242.7371245,
+      "memory": {
+        "beforeBytes": 66945024,
+        "peakBytes": 177717248
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1
+    },
+    {
+      "operation": "resolve-profile",
+      "input": "profile-moderate",
+      "format": "yaml",
+      "inputSha256": "5e86d0a0e3189a6ac0656a33a59f697392d8ba0ea8ca6ffd9dc223e54ef7d1d5",
+      "outcome": "ok",
+      "firstCallMs": 767.915083,
+      "batchSize": 1,
+      "samplesMs": [
+        781.41875,
+        788.1785,
+        791.168875,
+        790.384,
+        794.542042,
+        782.143042,
+        791.872166,
+        781.517542,
+        784.053583,
+        790.999166
+      ],
+      "medianMs": 789.28125,
+      "memory": {
+        "beforeBytes": 67158016,
+        "peakBytes": 197165056
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "outcomeNote": "PyYAML 6.0.3, with libyaml"
+    },
+    {
+      "operation": "resolve-profile",
+      "input": "profile-high",
+      "format": "json",
+      "inputSha256": "d2ef340986b9f1ee820ad866a0f964d9a9d1088b24080c74b795ddb0148b9f83",
+      "outcome": "ok",
+      "firstCallMs": 289.342458,
+      "batchSize": 1,
+      "samplesMs": [
+        264.332791,
+        264.470542,
+        264.923417,
+        267.48675,
+        263.292542,
+        259.485375,
+        264.894167,
+        264.638459,
+        263.313125,
+        278.271167
+      ],
+      "medianMs": 264.5545005,
+      "memory": {
+        "beforeBytes": 67502080,
+        "peakBytes": 177160192
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1
+    },
+    {
+      "operation": "resolve-profile",
+      "input": "profile-high",
+      "format": "yaml",
+      "inputSha256": "2db694646cf1fbeefd8a43b056266a868a32d82676a5de20698ef7312b1620e1",
+      "outcome": "ok",
+      "firstCallMs": 786.1135,
+      "batchSize": 1,
+      "samplesMs": [
+        797.604666,
+        804.769958,
+        800.520667,
+        804.455541,
+        807.674666,
+        797.534834,
+        802.0135,
+        804.549334,
+        807.06575,
+        800.247041
+      ],
+      "medianMs": 803.2345205,
+      "memory": {
+        "beforeBytes": 67223552,
+        "peakBytes": 195018752
+      },
+      "checks": {
+        "structure": "full",
+        "datatypes": "full",
+        "duplicateKeys": "full",
+        "constraints": "none"
+      },
+      "lazy": false,
+      "threads": 1,
+      "outcomeNote": "PyYAML 6.0.3, with libyaml"
+    }
+  ]
+}

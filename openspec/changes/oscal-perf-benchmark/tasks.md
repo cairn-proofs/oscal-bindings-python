@@ -10,7 +10,7 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
   Stage only `openspec/changes/oscal-perf-benchmark/` (not `.gitignore` or other unrelated files)
   and commit the planning artifacts with a message that holds `#152` and states that no code is
   tested yet. Verify with `git log -1 --stat`.
-- [ ] 1.2 Create a dedicated detached checkout of the benchmark, which no other work uses, because the
+- [x] 1.2 Create a dedicated detached checkout of the benchmark, which no other work uses, because the
   development clone `/Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark` has other branches checked out:
   `git -C /Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark worktree add --detach /Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark-f39adf8 f39adf8d0407f9a4105b5a822c42c2034d9cd4f1`
   (skip this command when `/Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark-f39adf8` already exists). Check that
@@ -21,21 +21,21 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
 
 ## 2. Row process
 
-- [ ] 2.1 Create `scripts/perf_benchmark_row.py` with the Apache-2.0 header of the other scripts, as
+- [x] 2.1 Create `scripts/perf_benchmark_row.py` with the Apache-2.0 header of the other scripts, as
   [design D1](design.md#d1-two-scripts-a-controller-and-a-row-process),
   [D3](design.md#d3-the-calls-of-the-rows), [D4](design.md#d4-timing),
   [D5](design.md#d5-memory) and [D6](design.md#d6-checks-of-the-outcome) state: the row JSON
   argument and its validation, the calls of the three operations, the count walk and the identifier
   hash, the warm-up and batch rules, `gc.collect()` before each sample, the memory mode with the
   macOS and Linux readers, and one JSON object on stdout.
-- [ ] 2.2 Create `tests/test_perf_benchmark_row.py` with the unit tests 1, 2, 3 and 9 and the
+- [x] 2.2 Create `tests/test_perf_benchmark_row.py` with the unit tests 1, 2, 3 and 9 and the
   integration test of [design D10](design.md#d10-tests), on small catalogs and profiles that the
   tests build. Each test docstring cites its requirement (for example `PBR-005`). Verify with
   `hatch test tests/test_perf_benchmark_row.py` and `hatch run lint`.
 
 ## 3. Controller
 
-- [ ] 3.1 Create `scripts/perf_benchmark.py` with the Apache-2.0 header, as
+- [x] 3.1 Create `scripts/perf_benchmark.py` with the Apache-2.0 header, as
   [design D2](design.md#d2-the-clone-the-commit-and-the-inputs),
   [D7](design.md#d7-declared-values), [D8](design.md#d8-the-result-file) and
   [D9](design.md#d9-error-handling) state: the options `--benchmark-dir` (required),
@@ -46,7 +46,7 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
   the printed Markdown table. Read `SPEC_ARTIFACT_VERSION` from `scripts/spec_artifact.py` by a
   sibling import. Mark each `subprocess` import and call with `# nosec` and `# noqa` comments and a
   reason, as `scripts/headers.py` does.
-- [ ] 3.2 Create `tests/test_perf_benchmark.py` with the unit tests 4 to 8 of
+- [x] 3.2 Create `tests/test_perf_benchmark.py` with the unit tests 4 to 8 of
   [design D10](design.md#d10-tests), with a temporary git repository and a small schema that the
   tests give. Verify with `hatch test tests/test_perf_benchmark.py tests/test_perf_benchmark_row.py`,
   `hatch run lint` and `hatch run security`.
@@ -58,7 +58,7 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
 
 ## 4. First result file
 
-- [ ] 4.1 Run `hatch run python scripts/perf_benchmark.py --benchmark-dir /Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark-f39adf8 > ./tmp/perf_benchmark.log 2>&1; echo "EXIT: $?"`
+- [x] 4.1 Run `hatch run python scripts/perf_benchmark.py --benchmark-dir /Users/dfk/workplace/cairn-proofs/oscal-perf-benchmark-f39adf8 > ./tmp/perf_benchmark.log 2>&1; echo "EXIT: $?"`
   on an idle host, and read the log. Verify that the exit status is 0, that
   `docs/perf-benchmark/oscal-bindings-python.json` holds 14 rows (7 in JSON, 7 in YAML), that each
   row has the outcome `ok`, and that the `load` rows declare `constraints` as `partial`, because the
@@ -67,7 +67,7 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
 
 ## 5. Issues for unclear rules
 
-- [ ] 5.1 For the MEAS-012 question of [design D12](design.md#d12-issues-for-unclear-rules), and
+- [x] 5.1 For the MEAS-012 question of [design D12](design.md#d12-issues-for-unclear-rules), and
   for each other rule that the work of groups 2 to 4 found unclear, search
   `gh issue list --repo cairn-proofs/oscal-perf-benchmark --state all --search "<rule id>"` and read
   each hit. File one issue (the user approved the filing, see
@@ -79,7 +79,7 @@ requirement identifier, a dot and two digits) in any file outside the delta spec
 
 ## 6. Documentation
 
-- [ ] 6.1 Add the section "OSCAL performance benchmark" to `docs/PERFORMANCE.md` as
+- [x] 6.1 Add the section "OSCAL performance benchmark" to `docs/PERFORMANCE.md` as
   [design D11](design.md#d11-documentation) states, with the table that 4.1 printed, the link to
   the result file, the statement about the rows with the garbage collector off, and the list of the
   issues of 5.1. Add the entry to the contents and the command to "How to measure". Update the

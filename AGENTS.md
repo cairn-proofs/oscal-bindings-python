@@ -190,11 +190,15 @@ scripts/               # Not a package: scripts import siblings by plain name
   regex_translation.py # translate(): ECMA-262 schema pattern -> Rust regex (PRS-007)
   postprocess_models.py# Structure fixes, adds unions/root models, guards against manifest
   ship_constraints.py  # Copies constraints.json of the pinned artifact to v1/constraints.json (last step of generate)
+  perf_benchmark.py    # Controller of the OSCAL performance benchmark: checks the pinned clone
+                       # and inputs, starts row processes, validates and writes the result file
+  perf_benchmark_row.py # One benchmark row per process: timing samples or resident memory
 tests/                 # One test module per source module + import smoke test
   support/scripts.py   # load_script(): how tests import modules from scripts/
 docs/                  # User guide pages; README.md keeps only the pitch, install, quick start, and links.
                        # docs/limits.md is the documented-limit table that tests tie to the constants
                        # docs/PERFORMANCE.md holds every performance number (time, GC, memory, YAML, serialization). Other docs point here; they state none
+  perf-benchmark/      # Result file of the OSCAL performance benchmark (oscal-bindings-python.json)
 mise.toml             # Sets OSCAL_SPECS_ARCHIVE, the archive file of the pre-commit hook (tests/.corpus_cache/oscal-bindings-specs.tar.gz,
                        # git-ignored), and the task `archive` that writes it (scripts/fetch_archive.py)
 .githooks/pre-commit   # Binding checker + openspec validate; on after `git config core.hooksPath .githooks`

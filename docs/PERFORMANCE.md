@@ -16,6 +16,7 @@ Absolute times depend on the machine, so compare ratios. Each section names its 
 - [Constraint evaluation](#constraint-evaluation)
 - [Reference resolution](#reference-resolution)
 - [Profile resolution](#profile-resolution)
+- [OSCAL performance benchmark](#oscal-performance-benchmark)
 - [Design changes with a measured effect](#design-changes-with-a-measured-effect)
 - [How to measure](#how-to-measure)
 
@@ -221,6 +222,56 @@ Python 3.14.8, pydantic 2.14.2, pydantic-core 2.50.2, Apple M4 Max. `resolve_pro
 
 The library keeps no cache between calls. A caller that resolves one profile many times can keep the result.
 
+## OSCAL performance benchmark
+
+`scripts/perf_benchmark.py` runs the draft 0.2.0 of the neutral
+[OSCAL performance benchmark](https://github.com/cairn-proofs/oscal-perf-benchmark) at
+commit `f39adf8d0407f9a4105b5a822c42c2034d9cd4f1`. The run measured the 14 rows of
+`load`, `load-invalid`, and `resolve-profile` in JSON and YAML. Each row used a new
+process for its samples and another for its resident memory. The table shows the first
+call, the median of 10 samples, and the resident memory before and after one call. The
+[result file](perf-benchmark/oscal-bindings-python.json) holds every sample and the
+checks that each row declares.
+
+The host was an Apple M4 Max with 16 cores and 64 GiB of memory, macOS 26.7.3 on arm64,
+and CPython 3.14.8. The YAML rows used PyYAML 6.0.3 with libyaml. The runner took the
+measurements on an idle host. The table states the median of each row, not a combined
+score. Compare two rows only when their operation, input, format, checks, and host are
+equal, as RSLT-008 states.
+
+| Operation | Input | Format | Outcome | Constraints | First call (ms) | Median (ms) | Before (MiB) | Peak (MiB) |
+|---|---|---|---|---|---:|---:|---:|---:|
+| load | catalog | json | ok | partial | 289.132 | 225.771 | 58.7 | 185.2 |
+| load | catalog | yaml | ok | partial | 806.868 | 748.612 | 55.9 | 183.8 |
+| load-invalid | catalog-invalid-early | json | ok | none | 95.920 | 89.578 | 58.9 | 127.2 |
+| load-invalid | catalog-invalid-early | yaml | ok | none | 675.400 | 640.687 | 56.0 | 141.7 |
+| load-invalid | catalog-invalid-late | json | ok | none | 94.524 | 89.880 | 58.7 | 129.5 |
+| load-invalid | catalog-invalid-late | yaml | ok | none | 667.319 | 638.953 | 55.9 | 141.7 |
+| load-invalid | catalog-invalid-many | json | ok | none | 100.154 | 95.316 | 59.0 | 159.5 |
+| load-invalid | catalog-invalid-many | yaml | ok | none | 677.183 | 631.891 | 55.9 | 150.7 |
+| resolve-profile | profile-low | json | ok | none | 233.182 | 207.407 | 63.8 | 166.9 |
+| resolve-profile | profile-low | yaml | ok | none | 729.460 | 750.303 | 64.0 | 185.1 |
+| resolve-profile | profile-moderate | json | ok | none | 267.907 | 242.737 | 63.8 | 169.5 |
+| resolve-profile | profile-moderate | yaml | ok | none | 767.915 | 789.281 | 64.0 | 188.0 |
+| resolve-profile | profile-high | json | ok | none | 289.342 | 264.555 | 64.4 | 169.0 |
+| resolve-profile | profile-high | yaml | ok | none | 786.114 | 803.235 | 64.1 | 186.0 |
+
+The `load` rows declare `constraints` as `partial` because this binding pins the
+constraint manifest of `oscal-bindings-specs` `0.13.0+oscal.1.2.3`, while the
+benchmark names `v0.14.0+oscal.1.2.3`. `checksNote` in the result file states
+the difference. `resolve-profile` declares `constraints` as `none` because the
+binding checks the schema of the catalog and of the result, not their constraints.
+
+The rows in the other sections that disable the garbage collector are diagnostics.
+They do not conform to MEAS-009, which requires the default GC settings during a
+sample. The benchmark runner keeps those settings and starts a full collection
+before each sample.
+
+1. [MEAS-012](https://github.com/cairn-proofs/oscal-perf-benchmark/issues/26)
+   asks which PyYAML parser is the default that a user gets. The runner uses the
+   parser of the installed PyYAML build, and each YAML row records it in
+   `outcomeNote`.
+
 ## Design changes with a measured effect
 
 | Change | Effect | Measured on |
@@ -237,4 +288,9 @@ The library keeps no cache between calls. A caller that resolves one profile man
 - `hatch run python scripts/bench_resolve_link.py` reports the cost of one `resolve_link` call and its two steps, with the GC enabled and disabled.
 - `hatch run python scripts/bench_resolve_profile.py` reports the cost of one `resolve_profile` call on each of the four SP 800-53 rev5 baseline profiles, with the GC enabled and disabled.
 - `hatch run python scripts/bench_memory.py` reports the peak memory of the rows in [Memory](#memory). Both scripts read the catalog from `tests/.corpus_cache/`, which the first run of `hatch test` fills. Pass `--catalog` or `--catalog-dir` to use another copy.
+- `hatch run python scripts/perf_benchmark.py --benchmark-dir /path/to/oscal-perf-benchmark-f39adf8`
+  runs the 14 rows of the OSCAL performance benchmark and writes the result file and the table
+  in [OSCAL performance benchmark](#oscal-performance-benchmark). Run it on an idle host. Before
+  the first run, prepare the pinned inputs with
+  `hatch run python /path/to/oscal-perf-benchmark-f39adf8/scripts/inputs.py`.
 - Timing is not a CI test: four Pythons under xdist make it flaky. A pull request reports before and after numbers instead, with the GC enabled and disabled, and a change that claims a speedup states its numeric target first.
