@@ -97,12 +97,13 @@ def _field_alias(model: BaseModel, field_name: str) -> str:
     A field without an alias uses its Python name.
     """
     field = type(model).model_fields.get(field_name)
-    return field.alias or field_name if field is not None else field_name
+    if field is None:
+        return field_name
+    return field.alias or field_name
 
 
 def _walk_model(
     value: object,
-    names: Sequence[str],
     skip: frozenset[str],
     totals: dict[str, int],
 ) -> None:
@@ -121,17 +122,17 @@ def _walk_model(
             member = getattr(value, field_name)
             if alias in totals and isinstance(member, list):
                 totals[alias] += len(member)
-            _walk_model(member, names, skip, totals)
+            _walk_model(member, skip, totals)
     elif isinstance(value, dict):
         for alias, member in value.items():
             if alias in skip:
                 continue
             if alias in totals and isinstance(member, list):
                 totals[alias] += len(member)
-            _walk_model(member, names, skip, totals)
+            _walk_model(member, skip, totals)
     elif isinstance(value, list):
         for member in value:
-            _walk_model(member, names, skip, totals)
+            _walk_model(member, skip, totals)
 
 
 def count_model(
@@ -147,7 +148,7 @@ def count_model(
     LOAD-002 requires.
     """
     totals = dict.fromkeys(names, 0)
-    _walk_model(model, names, frozenset(skip), totals)
+    _walk_model(model, frozenset(skip), totals)
     return totals
 
 
@@ -352,8 +353,10 @@ def run_time(payload: dict[str, Any]) -> dict[str, object]:
     if failure is not None:
         return {"outcome": "check-failed", "outcomeNote": failure}
     error_count: int | None = None
-    if payload["operation"] == "load-invalid":
-        error_count = len(first_outcome_errors(first_outcome))
+    if payload["operation"] == "load-invalid" and isinstance(
+        first_outcome, OscalParseError
+    ):
+        error_count = len(first_outcome.errors)
     del first_outcome
 
     warmup_times: list[int] = []
@@ -392,13 +395,6 @@ def run_time(payload: dict[str, Any]) -> dict[str, object]:
     if payload["operation"] == "load-invalid":
         result["errorsReported"] = error_count
     return result
-
-
-def first_outcome_errors(outcome: object) -> list[object]:
-    """Return the entries of a parse error kept from the first call."""
-    if not isinstance(outcome, OscalParseError):  # pragma: no cover - checked before
-        return []
-    return outcome.errors
 
 
 def _failed(error: BaseException) -> dict[str, object]:

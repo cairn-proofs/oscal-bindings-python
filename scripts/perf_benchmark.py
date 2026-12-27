@@ -75,6 +75,8 @@ ROW_OPERATIONS = (
     ("resolve-profile", "profile-moderate"),
     ("resolve-profile", "profile-high"),
 )
+#: The order in which rows run: valid loads, then invalid loads, then resolution.
+_EXECUTION_PHASES = {"load": 0, "load-invalid": 1, "resolve-profile": 2}
 #: The formats that the binding reads.
 FORMATS = ("json", "yaml")
 #: The repository root, from this file's location.
@@ -130,6 +132,14 @@ def _git(repo: Path, *args: str) -> str:
     return result.stdout.decode("utf-8", errors="replace")
 
 
+def _changed_paths(status_lines: Sequence[str]) -> str:
+    """Return the comma-separated paths of ``git status --porcelain`` lines."""
+    return ", ".join(
+        line[_STATUS_PREFIX_WIDTH:] if len(line) > _STATUS_PREFIX_WIDTH else line
+        for line in status_lines
+    )
+
+
 def check_clone(
     benchmark_dir: Path,
     *,
@@ -155,11 +165,7 @@ def check_clone(
         "--untracked-files=no",
     ).splitlines()
     if changed:
-        files = ", ".join(
-            line[_STATUS_PREFIX_WIDTH:] if len(line) > _STATUS_PREFIX_WIDTH else line
-            for line in changed
-        )
-        msg = f"benchmark clone has changed tracked files: {files}"
+        msg = f"benchmark clone has changed tracked files: {_changed_paths(changed)}"
         raise PreflightError(msg)
 
 
@@ -181,11 +187,7 @@ def check_source(repo_root: Path = REPO_ROOT) -> str:
         "src",
     ).splitlines()
     if changed:
-        files = ", ".join(
-            line[_STATUS_PREFIX_WIDTH:] if len(line) > _STATUS_PREFIX_WIDTH else line
-            for line in changed
-        )
-        msg = f"source tree has uncommitted changes: {files}"
+        msg = f"source tree has uncommitted changes: {_changed_paths(changed)}"
         raise PreflightError(msg)
     return _git(repo_root, "rev-parse", "HEAD").strip()
 
@@ -229,11 +231,12 @@ def required_input_files(
     """
     required: list[tuple[str, str]] = []
     for operation, input_id in specs:
+        needed = (
+            (input_id, "catalog") if operation == "resolve-profile" else (input_id,)
+        )
         for fmt in FORMATS:
-            for needed in (
-                (input_id, "catalog") if operation == "resolve-profile" else (input_id,)
-            ):
-                pair = (needed, fmt)
+            for name in needed:
+                pair = (name, fmt)
                 if pair not in required:
                     required.append(pair)
     return tuple(required)
@@ -377,9 +380,10 @@ def declared_values(  # noqa: PLR0913 - the declaration names the pin and parser
         "datatypes": "full",
     }
     if operation == "load":
-        full = pinned_version == constraints_release
         checks["duplicateKeys"] = "full"
-        checks["constraints"] = "full" if full else "partial"
+        checks["constraints"] = (
+            "full" if pinned_version == constraints_release else "partial"
+        )
     elif operation == "load-invalid":
         checks["duplicateKeys"] = "none" if fmt == "json" else "full"
         checks["constraints"] = "none"
@@ -716,9 +720,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ]
     execution_order = sorted(
         specs,
-        key=lambda spec: (
-            0 if spec[0] == "load" else 1 if spec[0] == "load-invalid" else 2
-        ),
+        key=lambda spec: _EXECUTION_PHASES[spec[0]],
     )
     try:
         for operation, input_id, fmt in execution_order:
