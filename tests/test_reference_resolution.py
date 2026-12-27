@@ -517,6 +517,25 @@ def test_json_after_whitespace_and_a_bom(prefix: bytes) -> None:
     assert isinstance(target.root, models.CatalogDocument)
 
 
+@pytest.mark.spec("REF-009.05")
+def test_json_bytes_with_a_bom_never_take_the_yaml_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """JSON bytes after a byte order mark go to the JSON parse (REF-009.05)."""
+    document = ob.parse_oscal(_profile_text("https://example.org/catalog.json"))
+    _, json_resolver = _capture(content=b"\xef\xbb\xbf" + _catalog_bytes())
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        msg = "the JSON bytes reached the YAML parser"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr("oscal_bindings.v1.extensions.yaml_io._parse_oscal_yaml", fail)
+    target, _ = ob.resolve_import(
+        document, "$['profile']['imports'][0]['href']", None, json_resolver
+    )
+    assert isinstance(target.root, models.CatalogDocument)
+
+
 def test_yaml_target_after_a_bom() -> None:
     document = ob.parse_oscal(_profile_text("https://example.org/catalog.json"))
     _, yaml_resolver = _capture(

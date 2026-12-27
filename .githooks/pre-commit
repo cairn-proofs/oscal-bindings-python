@@ -17,13 +17,16 @@
 # Pre-commit hook of an OSCAL binding, from templates/binding/ of the OSCAL bindings spec store.
 #
 # It verifies the pinned spec artifact by its sha256, extracts it to a temporary directory, and runs the binding
-# checker of that artifact and `openspec validate --all --strict` on the staged files. It stops at the first failure.
+# checker of that artifact on the staged files. When the staged files hold `openspec/spec-ids.yaml`, the binding uses
+# OpenSpec, so the hook also needs `openspec` on the PATH and runs `openspec validate --all --strict`. A binding with
+# no staged ledger needs no `openspec`. The hook stops at the first failure.
 #
 # The archive file can be at any path. The environment variable OSCAL_SPECS_ARCHIVE names it, and the hook has no
 # default path. The hook fails when the variable is not set or names no file. The failure message holds the URL in
 # `pin.archive` of the staged traceability record, and that URL is the release asset that holds the archive. The hook
-# does not download the archive. It reads `pin.sha256` from the same record. To move the pin, edit `pin.sha256` in the
-# record, and run the install script with the new archive file.
+# does not download the archive. It reads `pin.sha256` from the same record. When the file has another hash, the
+# message holds the same URL and states that the file is not the pinned archive. To move the pin, edit `pin.sha256` in
+# the record, and run the install script with the new archive file.
 RECORD="${OSCAL_SPECS_RECORD:-openspec/traceability.json}"  # the traceability record of the binding
 
 set -eu
@@ -34,7 +37,6 @@ fail() {
 }
 
 command -v node >/dev/null 2>&1 || fail "node is not on the PATH."
-command -v openspec >/dev/null 2>&1 || fail "openspec is not on the PATH."
 
 top=$(git rev-parse --show-toplevel)
 # git show reads an index path relative to the root, so an absolute or ./ path of the record becomes such a path.
@@ -70,7 +72,7 @@ elif command -v shasum >/dev/null 2>&1; then
 else
   fail "there is no sha256sum and no shasum to verify the archive."
 fi
-[ "$actual" = "$ARCHIVE_SHA256" ] || fail "the sha256 of $ARCHIVE is $actual, not the pinned $ARCHIVE_SHA256."
+[ "$actual" = "$ARCHIVE_SHA256" ] || fail "the sha256 of $ARCHIVE is $actual, not the pinned $ARCHIVE_SHA256. The file is not the pinned archive, so replace it with the release asset at $ARCHIVE_URL"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -90,5 +92,14 @@ GIT_DIR=$(cd "$(git rev-parse --git-dir)" && pwd)
 export GIT_DIR
 cd "$work/staged"
 
+# The staged ledger is the signal that the binding uses OpenSpec.
+uses_openspec=""
+[ -f openspec/spec-ids.yaml ] && uses_openspec=1
+if [ -n "$uses_openspec" ]; then
+  command -v openspec >/dev/null 2>&1 || fail "openspec is not on the PATH. The staged files hold openspec/spec-ids.yaml, so the hook runs openspec validate."
+fi
+
 node "$checker" --contract-store "$store" --record "$RECORD"
-openspec validate --all --strict
+if [ -n "$uses_openspec" ]; then
+  openspec validate --all --strict
+fi

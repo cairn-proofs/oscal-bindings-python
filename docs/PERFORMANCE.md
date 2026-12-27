@@ -174,7 +174,7 @@ The conversion of error entries to locations (`v1/_locations.py`) costs time and
 
 ## Constraint evaluation
 
-Python 3.14.8, pydantic 2.14.2, pydantic-core 2.50.2, Apple M4 Max. Since #102, `parse_oscal`, `validate_oscal`, and the other parse operations check a document that conforms to the schema against the constraint manifest of the pinned spec artifact. The check decodes the JSON text again with `json.loads`, numbers each node of the decoded document in one walk, and runs the 319 entries of the manifest on that walk. It runs only on a document that the validation accepted. The document is the catalog: 10.4 MB, 184,785 nodes, and no constraint failure. Each time is the median of 25 runs after one warm-up (`scripts/bench_constraints.py`).
+Python 3.14.8, pydantic 2.14.2, pydantic-core 2.50.2, Apple M4 Max. Since #102, `parse_oscal`, `validate_oscal`, and the other parse operations check a document that conforms to the schema against the constraint manifest of the pinned spec artifact. The check decodes the JSON text again with `json.loads`, numbers each node of the decoded document in one walk, and runs the 320 entries of the manifest on that walk. It runs only on a document that the validation accepted. The document is the catalog: 10.4 MB, 184,785 nodes, and no constraint failure. Each time is the median of 25 runs after one warm-up (`scripts/bench_constraints.py`).
 
 | Path | GC on | GC off |
 |---|---:|---:|

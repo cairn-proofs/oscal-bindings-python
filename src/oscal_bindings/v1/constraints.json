@@ -20482,6 +20482,7 @@
       "index-name": "index-system-implementation-component-uuid",
       "key-fields": [
         {
+          "prefix": "#",
           "target": [
             "$[0]['href']"
           ]
@@ -20556,6 +20557,46 @@
         }
       },
       "definition": "assembly:system-implementation",
+      "id": "oscal-system-implementation-validation-index",
+      "index-name": "index-system-implementation-component-uuid-validation",
+      "key-fields": [
+        {
+          "prefix": "#",
+          "target": [
+            "$[0]['href']"
+          ]
+        }
+      ],
+      "kind": "index-has-key",
+      "level": "ERROR",
+      "module": "oscal-ssp",
+      "partial": false,
+      "reportable": true,
+      "target": [
+        "$[0]['components'][*]['links'][?(@['rel'] == 'validation') && match(@['href'], '#(.|\\\\n|\\\\r)*')]"
+      ]
+    },
+    {
+      "context": {
+        "document": [
+          "$..['system-implementation']"
+        ],
+        "elements": {
+          "oscal-document": [
+            "$..['system-implementation']"
+          ],
+          "system-implementation": [
+            "$[0]"
+          ],
+          "system-security-plan": [
+            "$[0]['system-implementation']"
+          ],
+          "system-security-plan-document": [
+            "$..['system-implementation']"
+          ]
+        }
+      },
+      "definition": "assembly:system-implementation",
       "id": "oscal-index-system-implementation-component-uuid-service",
       "index-name": "index-system-implementation-component-uuid-service",
       "key-fields": [
@@ -20599,6 +20640,7 @@
       "index-name": "index-system-implementation-component-uuid-service",
       "key-fields": [
         {
+          "prefix": "#",
           "target": [
             "$[0]['href']"
           ]

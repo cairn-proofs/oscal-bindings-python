@@ -21,9 +21,11 @@ artifact (``tests/support/spec_artifact.py``). A case with
 a case of the five operations of reference resolution, profile resolution, and
 remote constraints. The operations and case fields are defined in the artifact's
 ``corpus/<release>/README.md``. A case that a rule of
-``tests/support/expected_failures.py`` selects is a strict expected failure:
-when the defect is fixed, the case passes unexpectedly and the run fails until
-the rule is removed. The runner skips a case whose ``yaml`` field does not match
+``tests/support/expected_failures.py`` selects is a strict expected failure: when
+the defect is fixed, the case passes unexpectedly and the run fails until the
+rule is removed. ``expected_failures`` feeds ``test_case``;
+``expected_detail_failures`` feeds ``test_case_detail``. The runner skips a case
+whose ``yaml`` field does not match
 the binding (``tests/support/corpus_resolver.py``). The runner ignores any
 ``known-defects`` field in the corpus; this binding keeps its own rules.
 """
@@ -46,7 +48,7 @@ from support.corpus_resolver import (
     check_requests,
     yaml_mismatch,
 )
-from support.expected_failures import expected_failures
+from support.expected_failures import expected_detail_failures, expected_failures
 from support.spec_artifact import corpus_root, schema_path
 
 import oscal_bindings as ob
@@ -149,6 +151,20 @@ def _raised(run: Callable[[], object]) -> BaseException:
     raise AssertionError(msg)
 
 
+def _returned(run: Callable[[], object]) -> object:
+    """Run ``run`` and return its value; a raised error fails the check.
+
+    An unexpected error of a resolution operation is a failed check (design D5),
+    so the error becomes ``AssertionError``, which a strict expected failure
+    accepts. The message names the category and the message of the error.
+    """
+    try:
+        return run()
+    except Exception as error:
+        msg = f"{category(error)}: {error}"
+        raise AssertionError(msg) from error
+
+
 #: The input forms of each operation. An operation not in the table has no input form.
 _INPUT_FORMS: dict[str, frozenset[str | None]] = {
     "round-trip": frozenset({None, "bytes", "path"}),
@@ -177,6 +193,7 @@ _EXPECTED_FIELDS: dict[str, frozenset[str]] = {
             "expected-locations",
             "expected-max-failures",
             "expected-min-failures",
+            "expected-version-property",
         }
     ),
     "parse-typed": _CATEGORY_ONLY,
@@ -243,7 +260,7 @@ def _load_cases(
     detail: bool = False,
 ) -> list[Any]:
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
-    issues = {} if detail else expected_failures(cases)
+    issues = expected_detail_failures(cases) if detail else expected_failures(cases)
     params = []
     for case in cases:
         if not case["operation"].startswith(operation_prefix):
@@ -338,6 +355,16 @@ def _parse_error(case: dict[str, Any], src: Path) -> OscalParseError:
     return error
 
 
+def _version_property(error: OscalParseError) -> dict[str, Any] | None:
+    """Return the declared OSCAL version of a parse error, or ``None``.
+
+    The binding does not read the declared version yet (#147), so no error has a
+    version property. #147 replaces the body of this helper.
+    """
+    del error
+    return None
+
+
 def _parse(case: dict[str, Any], src: Path) -> None:
     error = _parse_error(case, src)
     minimum = case.get("expected-min-failures")
@@ -346,6 +373,8 @@ def _parse(case: dict[str, Any], src: Path) -> None:
     maximum = case.get("expected-max-failures")
     if maximum is not None:
         assert len(error.errors) <= maximum, error.errors
+    if "expected-version-property" in case:
+        assert _version_property(error) == case["expected-version-property"]
     assert ob.validate_oscal(_input(case, src)) is False
 
 
@@ -585,7 +614,7 @@ def _resolution(
     if "expected-category" in case:
         _expect_error(case, run)
     else:
-        compare(case, run())
+        compare(case, _returned(run))
     check_requests(case, requests)
 
 
@@ -777,7 +806,7 @@ def test_yaml_case_with_the_pure_python_parser(
 def test_every_expected_failure_names_a_corpus_case() -> None:
     """Each case id that a local expected-failure rule gives is in the pinned corpus."""
     cases = json.loads((corpus_root() / "cases.json").read_text("utf-8"))["cases"]
-    listed = set(expected_failures(cases))
+    listed = set(expected_failures(cases)) | set(expected_detail_failures(cases))
     stale = sorted(listed - {case["id"] for case in cases})
     assert stale == [], f"expected failures not in the pinned corpus: {stale}"
 
@@ -984,3 +1013,18 @@ def test_resolution_error_has_no_parent_category() -> None:
     cls = OscalResolutionError
     assert cls.__bases__ == (Exception,)
     assert_category_tree(cls(), "resolution-error")
+
+
+def test_returned_turns_an_error_into_an_assertion_error() -> None:
+    """``_returned`` returns a value and turns a resolution error into a failure."""
+
+    def raises() -> object:
+        msg = "no catalog"
+        raise OscalResolutionError(msg)
+
+    with pytest.raises(AssertionError) as caught:
+        _returned(raises)
+    assert caught.value.__cause__ is not None
+    assert "resolution-error" in str(caught.value)
+    assert "no catalog" in str(caught.value)
+    assert _returned(lambda: 42) == 42

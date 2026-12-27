@@ -326,7 +326,7 @@ def test_array_query_must_start_at_its_node(query: str) -> None:
 
 def test_every_query_of_the_shipped_manifest_compiles() -> None:
     manifest = load_manifest()
-    assert len(manifest.entries) == 319
+    assert len(manifest.entries) == 320
     queries = {
         q.segments
         for entry in manifest.entries

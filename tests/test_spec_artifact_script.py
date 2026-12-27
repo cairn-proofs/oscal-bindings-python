@@ -44,9 +44,9 @@ pinned = load_script("pinned_archive")
 
 def test_script_and_test_support_share_one_pin_and_one_cache() -> None:
     assert spec_artifact.SPEC_ARTIFACT is pin.SPEC_ARTIFACT
-    assert pin.SPEC_ARTIFACT_VERSION == "0.12.0+oscal.1.2.3"
+    assert pin.SPEC_ARTIFACT_VERSION == "0.13.0+oscal.1.2.3"
     assert pin.SPEC_ARTIFACT_SHA256 == (
-        "1121a8555f14edf57bf565aff01e0d8e172b6578ec15c57c9bc20d515fca4f38"
+        "753f001dc6403294e017cae1d73bf0544cb7346fcd64e32a94968e688b89dfde"
     )
     assert pin.CACHE_ROOT.resolve() == corpus.CACHE_ROOT.resolve()
     assert REPO_ROOT.resolve() / "tests" / ".corpus_cache" == pin.CACHE_ROOT
