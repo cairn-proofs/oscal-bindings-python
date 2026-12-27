@@ -35,3 +35,4 @@ tmp
 .mcp.json
 
 .kiro/workflow-output/
+openspec/**/.kiro/
