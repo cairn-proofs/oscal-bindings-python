@@ -455,14 +455,20 @@ def _current_rss_darwin() -> int:
     return int(info.resident_size)
 
 
-def _current_rss_linux() -> int:
-    """Return current resident bytes on Linux from ``/proc/self/status``."""
+def _status_kib_linux(field: str) -> int:
+    """Return the value of one ``kB`` field of ``/proc/self/status`` in bytes."""
+    prefix = f"{field}:"
     with Path("/proc/self/status").open(encoding="utf-8") as status_file:
         for line in status_file:
-            if line.startswith("VmRSS:"):
+            if line.startswith(prefix):
                 return int(line.split()[1]) * 1024
-    msg = "VmRSS is missing from /proc/self/status"
+    msg = f"{field} is missing from /proc/self/status"
     raise OSError(msg)
+
+
+def _current_rss_linux() -> int:
+    """Return current resident bytes on Linux from ``/proc/self/status``."""
+    return _status_kib_linux("VmRSS")
 
 
 def current_rss_bytes() -> int:
@@ -483,12 +489,15 @@ def current_rss_bytes() -> int:
 def peak_rss_bytes() -> int:
     """Return the peak resident memory of this process in bytes.
 
-    ``resource`` reports bytes on macOS and KiB on Linux. The operating system
-    keeps this high-water mark for the whole process, including the input read
-    and the preparation of the starting object.
+    The operating system keeps this high-water mark for the whole process,
+    including the input read and the preparation of the starting object. macOS
+    reports it in bytes through ``resource``. Linux reads ``VmHWM``, which is
+    never below ``VmRSS``; ``ru_maxrss`` can lag behind the current reading by
+    a few hundred KiB.
     """
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return int(peak if sys.platform == "darwin" else peak * 1024)
+    if sys.platform.startswith("linux"):
+        return _status_kib_linux("VmHWM")
+    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
 
 
 def run_memory(payload: dict[str, Any]) -> dict[str, object]:
