@@ -33,25 +33,13 @@ import pytest
 import yaml
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Mapping
 
-#: The repository root. The tests read the workflows, the configuration, and
-#: the page from it.
 ROOT = Path(__file__).resolve().parents[1]
-
-#: The workflow that builds, tests, signs, and drafts the release.
 BUILD_WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
-
-#: The workflow that verifies the release assets and publishes them.
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
-
-#: The consumer page that documents the check.
 PROVENANCE_PAGE = ROOT / "docs" / "provenance.md"
-
-#: The repository that the release workflow names in its verify commands.
 REPOSITORY = "cairn-proofs/oscal-bindings-python"
-
-#: The signer workflow that the release workflow names in its verify commands.
 SIGNER_WORKFLOW = f"{REPOSITORY}/.github/workflows/build.yml"
 
 
@@ -87,7 +75,7 @@ def _option(run: str, name: str) -> str:
     return match.group(1)
 
 
-def _fenced_blocks(text: str) -> Sequence[str]:
+def _fenced_blocks(text: str) -> list[str]:
     """Return the fenced code blocks of a Markdown page, without the fence markers."""
     return text.split("```")[1::2]
 
@@ -133,7 +121,8 @@ def test_pypi_gets_only_the_files_that_ci_built_and_signed() -> None:
 @pytest.mark.spec("SRF-022.02")
 def test_a_failed_or_cancelled_check_stops_the_release() -> None:
     """A failed or cancelled check stops the build, the attestation, and the release."""
-    jobs = _load_workflow(BUILD_WORKFLOW)["jobs"]
+    build = _load_workflow(BUILD_WORKFLOW)
+    jobs = build["jobs"]
 
     assert jobs["build"]["needs"] == ["tag-check", "checks", "test"]
     assert jobs["attest"]["needs"] == "build"
@@ -143,7 +132,7 @@ def test_a_failed_or_cancelled_check_stops_the_release() -> None:
         assert "if" not in jobs[name]
         assert "continue-on-error" not in jobs[name]
 
-    require = _step(_load_workflow(BUILD_WORKFLOW), "build", "Require upstream jobs")
+    require = _step(build, "build", "Require upstream jobs")
     assert '*" failure "*|*" cancelled "*)' in require["run"]
     assert "exit 1" in require["run"]
 
