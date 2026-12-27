@@ -32,3 +32,6 @@ __pycache__/
 private/
 .DS_Store
 tmp
+.mcp.json
+
+.kiro/workflow-output/
