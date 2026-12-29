@@ -105,8 +105,9 @@ This section applies when this binding has `openspec/spec-ids.yaml`.
    8. A link to a spec heading resolves.
    9. A citation with a prefix of the contract store names a live or retired identifier of a capability that a binding
       implements.
-   10. The ledger changes in the commit that syncs or archives a change. Each removed identifier gets a `retired`
-       entry.
+   10. A new prefix enters the ledger in the commit that writes the first requirement of its capability, through
+       `spec-ids prefix add`. Every other ledger change, such as `retire` and `sync`, is in the commit that syncs or
+       archives a change. Each removed identifier gets a `retired` entry.
 <!-- END oscal-bindings-specs -->
 
 ## Binding notes
