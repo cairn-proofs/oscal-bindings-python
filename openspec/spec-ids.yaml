@@ -1,9 +1,10 @@
 # Identifier ledger for the main specs in openspec/specs/ of a binding.
 # The rules are in openspec/config.yaml. The binding checker enforces them.
 # A prefix entry is permanent. `next` is the next free requirement number. A prefix of the store is not allowed.
-# Update this file in the commit that syncs or archives a change into the main specs.
+# Add the prefix of a new capability with `spec-ids prefix add` in the commit that writes its first requirement.
+# Make every other change of this file in the commit that syncs or archives a change into the main specs.
 
-# One entry for each capability in openspec/specs/: prefix -> { capability, next }.
+# One entry for each capability in openspec/specs/ or in a change: prefix -> { capability, next }.
 prefixes:
   CFF:
     capability: constraint-failure-fields
