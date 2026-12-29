@@ -5,6 +5,8 @@ presets:
 # The OpenSpec config of this binding. The shared authoring context and rules come from the preset cairn-spec-driven.
 # The binding checker of the pinned spec artifact enforces the identifier rules.
 schema: spec-driven
+# The cairn-proofs "Openspec change" issue field. openspec-issue-link reads it.
+x-github-issue-field: 51495396
 # The OSCAL bindings contract lives in the spec store cairn-proofs/oscal-bindings-specs, not here.
 # `references` makes its main specs read-only planning context for this repo. Build inputs from the
 # store (schemas, corpus) are pinned by sha256 instead, because a reference reads the local checkout as-is.
