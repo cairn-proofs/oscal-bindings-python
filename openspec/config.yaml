@@ -1,6 +1,6 @@
 presets:
   - repo: https://github.com/cairn-proofs/openspec
-    sha: 77406c8b39dd3e39ecdd9730e5f72e184fa3a6f2cacbf3d35d5d1a027d35962c
+    sha: cddb62ed44b25c4b99f4f35c1cfdcd8bcb700554c00d8723a04c0df919e6f10f
     use: [cairn-spec-driven]
 # The OpenSpec config of this binding. The shared authoring context and rules come from the preset cairn-spec-driven.
 # The binding checker of the pinned spec artifact enforces the identifier rules.
