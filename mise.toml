@@ -11,7 +11,8 @@ uv = "0.12.15"
 "pypi:hatch" = { version = "1.18.1", with = ["hatch-pip-compile==1.11.8"] }
 "npm:@fission-ai/openspec" = "2.4"
 # Checks the requirement identifiers of the specs. Run: spec-ids check
-"npm:https://github.com/cairn-proofs/spec-ids/releases/download/v0.2.2/cairn-proofs-spec-ids-0.2.2.tgz" = "latest"
+# openspec-issue-link links a GitHub issue to its change. The preset's link-issue action runs it.
+"npm:https://github.com/cairn-proofs/spec-ids/releases/download/v0.3.0/cairn-proofs-spec-ids-0.3.0.tgz" = "latest"
 
 # The pre-commit hook reads the pinned spec artifact archive from this file. It has no
 # default path. `mise run archive` writes the file. The name holds no version, so a pin
