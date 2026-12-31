@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 # languages share the cairn-proofs org; package registries don't need it.
 name = "oscal-bindings"
 version = "0.8.0"
-description = "Typed Python data bindings for OSCAL, generated from the NIST JSON Schema"
+description = "OSCAL library for Python: parse, validate, build and serialize NIST OSCAL JSON and YAML as typed Pydantic models"
 readme = "README.md"
 # PEP 639 license expression; no License :: classifier alongside it.
 license = "Apache-2.0"
@@ -17,7 +17,7 @@ license-files = ["LICENSE", "NOTICE"]
 # Name only, no email: published metadata can't be edited after upload, and
 # contact goes through [project.urls] (issues).
 authors = [{ name = "Fritz Kunstler" }]
-keywords = ["oscal", "GRC engineering", "compliance automation", "security controls", "security assurance", "compliance as code"]
+keywords = ["oscal", "nist", "nist 800-53", "oscal validator", "pydantic", "grc", "GRC engineering", "compliance automation", "compliance as code", "security controls"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -43,6 +43,7 @@ dependencies = ["pydantic>=2.14.2,<3"]
 
 [project.urls]
 Homepage = "https://github.com/cairn-proofs/oscal-bindings-python"
+Documentation = "https://cairn-proofs.github.io/oscal-bindings-python/"
 Source = "https://github.com/cairn-proofs/oscal-bindings-python"
 Issues = "https://github.com/cairn-proofs/oscal-bindings-python/issues"
 
