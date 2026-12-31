@@ -13,9 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Typed Python data bindings for OSCAL (Open Security Controls Assessment Language).
+"""OSCAL library for Python: typed models, parse, validate and serialize.
 
-The bindings read and write the eight OSCAL document types as Pydantic v2 models.
+OSCAL is the Open Security Controls Assessment Language of NIST. The bindings
+read and write the eight OSCAL document types as Pydantic v2 models.
 They are generated from the OSCAL 1.2.3 JSON Schema. `__oscal_schema_version__`
 holds the exact OSCAL release.
 

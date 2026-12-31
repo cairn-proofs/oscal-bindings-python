@@ -1,4 +1,4 @@
-# oscal-bindings (Python)
+# oscal-bindings: OSCAL library for Python
 
 <p align="center">
   <a href="https://github.com/cairn-proofs/oscal-bindings-specs"><img alt="oscal-bindings-specs" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcairn-proofs%2Foscal-bindings-python%2Fmain%2Fopenspec%2Ftraceability.json&query=%24.badge&label=oscal-bindings-specs"></a>
@@ -8,14 +8,15 @@
   <a href="https://github.com/cairn-proofs/oscal-bindings-python/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/pypi/l/oscal-bindings.svg"></a>
 </p>
 
-Typed Python data bindings for [OSCAL](https://pages.nist.gov/OSCAL/) (Open Security Controls Assessment Language) v1.2.3, generated from the NIST JSON Schema with Pydantic v2.
+A Python library and SDK for [OSCAL](https://pages.nist.gov/OSCAL/) (Open Security Controls Assessment Language). Parse, validate, build and serialize OSCAL v1.2.3 JSON and YAML as typed Pydantic v2 models, generated from the NIST JSON Schema.
 
 - **Every OSCAL document type.** Catalog, Profile, Component Definition, System Security Plan, Assessment Plan, Assessment Results, Plan of Action and Milestones, and Mapping Collection, each with a typed parser.
-- **Strict input.** A parse rejects unknown fields, Python field names in place of OSCAL names, and values that break an OSCAL pattern, and reports each failure with its location.
+- **Strict input.** A parse rejects unknown fields, Python field names in place of OSCAL names, and values that break an OSCAL pattern. It also rejects a document that breaks an OSCAL constraint. It reports each failure with its location.
 - **Valid OSCAL output.** Every serialization path writes OSCAL key names and never writes `null`.
 - **Measured performance.** [PERFORMANCE.md](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/docs/PERFORMANCE.md) has the parse, memory, and serialization costs.
 - **One runtime dependency.** Only `pydantic`. JSON and YAML input as `str`, `bytes`, or a file path, with YAML as an optional extra.
 - **Consistent interoperability.** The bindings implement the [language-neutral OSCAL bindings spec](https://github.com/cairn-proofs/oscal-bindings-specs) and the tests pass its full conformance corpus.
+- **Tested against a formally verified evaluator.** The tests compare the constraint checker with the [Dafny-verified evaluator](https://github.com/cairn-proofs/oscal-bindings-specs/blob/main/formal/README.md) of the spec, on the conformance corpus and on published NIST and AWS documents. The checker itself is not formally verified.
 
 API reference: <https://cairn-proofs.github.io/oscal-bindings-python/>
 
@@ -71,6 +72,29 @@ For YAML support, install `oscal-bindings[yaml]`. Requires Python 3.11+ and Pyda
 missing $['catalog']['metadata']
 extra_forbidden $['catalog']['metadata']
 ```
+
+## Validate an OSCAL document
+
+The JSON Schema alone does not catch every invalid OSCAL document. A parse checks the schema and also the OSCAL constraints, such as allowed values, unique identifiers and required statements.
+
+```python
+from oscal_bindings import OscalParseError, parse_oscal_file
+
+try:
+    parse_oscal_file("catalog.json")
+    print("valid")
+except OscalParseError as e:
+    for entry in e.errors:
+        print(entry["location"], entry["msg"])
+```
+
+For a catalog with a control that has no statement, which the JSON Schema accepts, this prints:
+
+```text
+$['catalog']['controls'][0] Expectation is not met (constraint oscal-catalog-control-require-statement-when-appropriate)
+```
+
+`validate_oscal` gives a yes or no answer for JSON text.
 
 ## Highlights
 
@@ -140,7 +164,7 @@ oscal-bindings is the typed data-binding layer for one OSCAL release: Pydantic m
 
 - [Source](https://github.com/cairn-proofs/oscal-bindings-python) · [Issues](https://github.com/cairn-proofs/oscal-bindings-python/issues) · [PyPI](https://pypi.org/project/oscal-bindings/) · [Releases](https://github.com/cairn-proofs/oscal-bindings-python/releases)
 - Contributing: [DEVELOPING.md](https://github.com/cairn-proofs/oscal-bindings-python/blob/main/DEVELOPING.md) covers the code generation pipeline, the locked environments, and the architecture.
-- Other languages: [oscal-bindings (TypeScript)](https://github.com/cairn-proofs/oscal-bindings-typescript) follows the same [language-neutral contract](https://github.com/cairn-proofs/oscal-bindings-specs).
+- OSCAL libraries for other languages: [TypeScript](https://github.com/cairn-proofs/oscal-bindings-typescript), [Go](https://github.com/cairn-proofs/oscal-bindings-go) and [Rust](https://github.com/cairn-proofs/oscal-bindings-rust). All follow the same [language-neutral contract](https://github.com/cairn-proofs/oscal-bindings-specs).
 
 ## License
 
